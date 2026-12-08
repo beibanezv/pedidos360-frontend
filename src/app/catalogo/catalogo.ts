@@ -1,7 +1,7 @@
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Subscription, catchError, exhaustMap, of, take, timeout, timer } from 'rxjs';
 
 import { AuthService } from '../core/security/auth.service';
 import { CognitoAuthService } from '../core/security/cognito-auth.service';
@@ -38,30 +38,38 @@ export class Catalogo {
   protected readonly enSesion = computed(() => this.auth.logueado() || this.cognito.logueadoCognito());
   protected readonly recomendados = signal<Producto[]>([]);
   protected readonly estadoRecomendados = signal<'cargando' | 'listo' | 'error'>('cargando');
-  private readonly revision = signal(0);
+  private readonly revision = signal({ trasDetalle: false });
 
   constructor() {
     this.cargarCatalogo();
     effect(onCleanup => {
-      this.revision();
+      const { trasDetalle } = this.revision();
       if (!this.enSesion()) {
         this.recomendados.set([]);
         return;
       }
-      this.estadoRecomendados.set('cargando');
-      const consulta = this.experiencia.recomendaciones().subscribe({
-        next: productos => {
+      if (!trasDetalle) this.estadoRecomendados.set('cargando');
+      const obtener = () => this.experiencia.recomendaciones().pipe(
+        timeout(3500),
+        catchError(() => of(null)),
+      );
+      // Kafka puede tardar en reflejar la ficha. Mantén la lista visible durante la consulta.
+      const consulta = (trasDetalle
+        ? timer(450, 1350).pipe(take(4), exhaustMap(obtener))
+        : obtener()).subscribe(productos => {
+        if (productos) {
           this.recomendados.set(productos);
           this.estadoRecomendados.set('listo');
-        },
-        error: () => this.estadoRecomendados.set('error'),
+        } else if (!trasDetalle || this.estadoRecomendados() !== 'listo') {
+          this.estadoRecomendados.set('error');
+        }
       });
       onCleanup(() => consulta.unsubscribe());
     });
   }
 
   actualizarRecomendaciones(): void {
-    this.revision.update(n => n + 1);
+    this.revision.set({ trasDetalle: false });
   }
 
   abrirDetalle(producto: Producto, dialogo: HTMLDialogElement): void {
@@ -75,6 +83,7 @@ export class Catalogo {
         next: recibido => {
           this.detalle.set(recibido);
           this.cargandoDetalle.set(false);
+          this.revision.set({ trasDetalle: true });
         },
         error: () => {
           this.detalleError.set(true);
