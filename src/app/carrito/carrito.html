@@ -13,7 +13,7 @@
         <p class="lead">{{ errorRegistro() }}</p>
         <button type="button" class="btn-ghost" (click)="reintentarRegistro()">Reintentar consulta</button>
       }
-      @if (ordenId() && !registrando()) {
+      @if (ordenId() && puedePagar()) {
         <a [routerLink]="['/pago', ordenId()]" [queryParams]="{ total: totalPago() }" class="btn-primary">
           Pagar con WebPay
         </a>
