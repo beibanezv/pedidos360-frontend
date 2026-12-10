@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -7,7 +9,6 @@ import { Catalogo } from './catalogo';
 import { AuthService } from '../core/security/auth.service';
 import { CognitoAuthService } from '../core/security/cognito-auth.service';
 import { Producto } from '../core/models/producto';
-import { CarritoService } from '../services/carrito.service';
 import { ExperienciaService } from '../services/experiencia.service';
 import { ProductoService } from '../services/producto.service';
 
@@ -19,6 +20,8 @@ describe('Catalogo (recomendaciones)', () => {
   const alternativa = new Producto({ ...ficha.raw, id: 'otra', nombre: 'Tornamesa B' });
   const vinilo = new Producto({ ...ficha.raw, id: 'vinilo', nombre: 'Vinilo A', categoria: 'vinilo' });
 
+  let http: HttpTestingController;
+
   function configurar(conSesion = true) {
     const sesion = signal(conSesion);
     const recomendaciones = jasmine.createSpy('recomendaciones')
@@ -27,17 +30,21 @@ describe('Catalogo (recomendaciones)', () => {
       imports: [Catalogo],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: AuthService, useValue: { logueado: () => false } },
         { provide: CognitoAuthService, useValue: { logueadoCognito: sesion } },
-        { provide: CarritoService, useValue: {} },
         { provide: ProductoService, useValue: { getProductos: () => of([ficha]), getDetalle: () => of(ficha) } },
         { provide: ExperienciaService, useValue: { recomendaciones } },
       ],
     });
+    http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(Catalogo);
     fixture.detectChanges();
     return { fixture, recomendaciones, sesion };
   }
+
+  afterEach(() => http.verify());
 
   it('refresca al abrir una ficha aunque la primera lectura aún sea anterior a Kafka', fakeAsync(() => {
     const { fixture, recomendaciones } = configurar();
@@ -73,4 +80,48 @@ describe('Catalogo (recomendaciones)', () => {
     expect(recomendaciones).toHaveBeenCalledTimes(1);
     fixture.destroy();
   }));
+
+  it('usa el botón compartido en la tarjeta y en la ficha', () => {
+    const { fixture } = configurar();
+    expect(fixture.nativeElement.querySelectorAll('app-boton-agregar').length).toBe(1);
+
+    const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
+    fixture.componentInstance.abrirDetalle(ficha, dialogo);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('app-boton-agregar').length).toBe(2);
+    expect(dialogo.querySelector('app-boton-agregar button')?.textContent).toContain('Agregar al carrito');
+    fixture.destroy();
+  });
+
+  it('la ficha se cierra solo cuando el carrito confirma', () => {
+    const { fixture } = configurar();
+    const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
+    fixture.componentInstance.abrirDetalle(ficha, dialogo);
+    fixture.detectChanges();
+
+    const botonFicha = dialogo.querySelector('app-boton-agregar button') as HTMLButtonElement;
+    botonFicha.click();
+    http.expectOne('http://localhost:8082/carrito/items').flush({ id: 'item-1' });
+    fixture.detectChanges();
+
+    expect(dialogo.open).toBeFalse();
+    fixture.destroy();
+  });
+
+  it('la ficha queda abierta y ofrece reintentar si falla el carrito', () => {
+    const { fixture } = configurar();
+    const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
+    fixture.componentInstance.abrirDetalle(ficha, dialogo);
+    fixture.detectChanges();
+
+    const botonFicha = dialogo.querySelector('app-boton-agregar button') as HTMLButtonElement;
+    botonFicha.click();
+    http.expectOne('http://localhost:8082/carrito/items').flush('falló', { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(dialogo.open).toBeTrue();
+    expect(dialogo.textContent).toContain('Reintentar');
+    fixture.destroy();
+  });
 });

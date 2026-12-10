@@ -26,11 +26,7 @@
               <p class="artist">{{ p.artista }}</p>
               <div class="row">
                 <span class="price">{{ precio(p.precio) }}</span>
-                <button
-                  type="button"
-                  class="btn-add"
-                  [disabled]="p.stock < 1"
-                  (click)="agregar(p)">{{ p.stock < 1 ? 'Sin stock' : 'Agregar' }}</button>
+                <app-boton-agregar [producto]="p" />
               </div>
             </div>
           </article>
@@ -85,8 +81,9 @@
     <div class="row">
       <button type="button" class="btn-ghost" autofocus (click)="dialogo.close()">Cerrar</button>
       @if (detalle(); as producto) {
-        <button type="button" class="btn-primary" [disabled]="cargandoDetalle() || detalleError() || producto.stock < 1"
-          (click)="agregar(producto); dialogo.close()">Agregar al carrito</button>
+        @if (!cargandoDetalle() && !detalleError()) {
+          <app-boton-agregar [producto]="producto" variante="dialog" (agregado)="dialogo.close()" />
+        }
       }
     </div>
   </dialog>
