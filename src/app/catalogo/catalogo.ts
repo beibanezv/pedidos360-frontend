@@ -1,28 +1,25 @@
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
 import { Subscription, catchError, exhaustMap, of, take, timeout, timer } from 'rxjs';
 
 import { AuthService } from '../core/security/auth.service';
 import { CognitoAuthService } from '../core/security/cognito-auth.service';
+import { BotonAgregar } from '../core/components/boton-agregar/boton-agregar';
 import { ProductoArte } from '../core/components/producto-arte/producto-arte';
 import { Producto, formatPrecio } from '../core/models/producto';
-import { CarritoService } from '../services/carrito.service';
 import { ProductoService } from '../services/producto.service';
 import { ExperienciaService } from '../services/experiencia.service';
 
 @Component({
   selector: 'app-catalogo',
-  imports: [ProductoArte],
+  imports: [ProductoArte, BotonAgregar],
   templateUrl: './catalogo.html',
   styleUrl: './catalogo.css',
 })
 export class Catalogo {
   private readonly productosService = inject(ProductoService);
-  private readonly carrito = inject(CarritoService);
   private readonly auth = inject(AuthService);
   private readonly cognito = inject(CognitoAuthService);
-  private readonly router = inject(Router);
   private readonly experiencia = inject(ExperienciaService);
   private readonly destroy = inject(DestroyRef);
   private consultaDetalle?: Subscription;
@@ -109,27 +106,6 @@ export class Catalogo {
         );
         this.cargando.set(false);
       },
-    });
-  }
-
-  agregar(producto: Producto): void {
-    // Cualquiera de las dos sesiones vale: el interceptor adjunta el token
-    // que corresponda. Antes solo se miraba la sesión Azure y con Cognito se
-    // disparaba el POST de invitado (401) y el redirect a /login.
-    if (!this.auth.logueado() && !this.cognito.logueadoCognito()) {
-      // Sin sesión: el POST sale sin token y el backend responde 401 genuino,
-      // que queda visible en consola como evidencia; luego se redirige a /login.
-      this.carrito.agregarInvitado(producto).subscribe({
-        next: () => this.router.navigate(['/login']),
-        error: (err) => {
-          console.error('[carrito] no se pudo agregar el producto', err);
-          this.router.navigate(['/login']);
-        },
-      });
-      return;
-    }
-    this.carrito.agregarItem(producto).subscribe({
-      error: () => console.warn('[carrito] no se pudo agregar el producto'),
     });
   }
 }

@@ -1,0 +1,16 @@
+<button
+  type="button"
+  [class.btn-add]="variante() === 'card'"
+  [class.btn-primary]="variante() === 'dialog'"
+  [disabled]="sinStock() || estado() === 'guardando'"
+  (click)="agregar()"
+>{{ sinStock() ? 'Sin stock' : estado() === 'guardando' ? 'Agregando…' : variante() === 'dialog' ? 'Agregar al carrito' : 'Agregar' }}</button>
+
+@if (estado() === 'ok') {
+  <p class="mensaje" role="status">{{ mensaje() }}</p>
+} @else if (estado() === 'error') {
+  <p class="mensaje error" role="alert">
+    {{ mensaje() }}
+    <button type="button" class="btn-ghost boton-reintentar" (click)="reintentar()">Reintentar</button>
+  </p>
+}
