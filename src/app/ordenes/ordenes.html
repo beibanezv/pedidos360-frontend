@@ -23,6 +23,9 @@
               <span class="row-price">{{ precio(o.totalClp) }}</span>
             </div>
           </div>
+          @if (o.estado === 'RESERVADA') {
+            <a [routerLink]="['/pago', o.ordenId]" [queryParams]="{ total: o.totalClp }" class="btn-ghost">Pagar con WebPay</a>
+          }
           <details #panel (toggle)="panel.open && !pagos()[o.ordenId] && cargarPago(o.ordenId)">
             <summary>Pago de prueba</summary>
             @let estadoPago = pagos()[o.ordenId];
@@ -32,7 +35,8 @@
               @else {
                 @switch (estadoPago?.pago?.resultado) {
                   @case ('APROBADO') { Pago aprobado. No se hizo ningún cobro real. }
-                  @case ('RECHAZADO') { Pago rechazado en la simulación. }
+                  @case ('RECHAZADO') { Pago rechazado. }
+                  @case ('PENDIENTE') { El pago sigue en verificación. }
                   @case ('BLOQUEADO') { Bloqueado por varios intentos seguidos. Espera 10 segundos. }
                   @default { Sin pago registrado. No ingreses datos de una tarjeta real. }
                 }
@@ -40,7 +44,7 @@
             </p>
             @if (estadoPago?.error) {
               <button type="button" class="btn-ghost" (click)="cargarPago(o.ordenId)">Consultar estado</button>
-            } @else if (estadoPago?.pago?.resultado !== 'APROBADO') {
+            } @else if (o.estado === 'RESERVADA' && estadoPago?.pago?.resultado !== 'APROBADO' && estadoPago?.pago?.resultado !== 'PENDIENTE') {
               <div class="pago-controles">
                 <label>Tarjeta de prueba
                   <select #tarjeta [disabled]="!estadoPago || estadoPago.ocupado">

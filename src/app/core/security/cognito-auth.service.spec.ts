@@ -18,6 +18,10 @@ describe('CognitoAuthService', () => {
     fetchSpy = spyOn(window, 'fetch');
   });
 
+  afterEach(() => {
+    sessionStorage.clear();
+  });
+
   function servicio(idToken?: string): CognitoAuthService {
     if (idToken) sessionStorage.setItem('p360-cognito-id', idToken);
     TestBed.resetTestingModule();

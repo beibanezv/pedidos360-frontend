@@ -1,6 +1,7 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { forkJoin, retry } from 'rxjs';
+import { catchError, defaultIfEmpty, exhaustMap, filter, forkJoin, of, take, timeout, timer } from 'rxjs';
 
 import { Producto, formatPrecio } from '../core/models/producto';
 import { ProductoArte } from '../core/components/producto-arte/producto-arte';
@@ -33,6 +34,8 @@ export class Carrito {
   private readonly ordenes = inject(OrdenService);
   private readonly auth = inject(AuthService);
   private readonly cognito = inject(CognitoAuthService);
+  private readonly destroy = inject(DestroyRef);
+  private readonly consultandoOrden = signal(false);
 
   protected readonly cargando = signal(true);
   protected readonly error = signal('');
@@ -46,6 +49,7 @@ export class Carrito {
   // Datos de la orden recién creada, para ofrecer el pago con WebPay.
   protected readonly ordenId = signal('');
   protected readonly totalPago = signal(0);
+  protected readonly puedePagar = signal(false);
   // C2: una clave por operación, conservada ante un resultado incierto.
   private readonly claveCheckout = signal<string | null>(null);
   protected readonly registrando = signal(false);
@@ -150,14 +154,15 @@ export class Carrito {
     // Si el resultado fue incierto se conserva la misma clave para el reintento.
     if (!this.claveCheckout()) this.claveCheckout.set(crypto.randomUUID());
     this.registrando.set(true);
+    this.puedePagar.set(false);
     this.error.set('');
     this.errorRegistro.set('');
 
     this.carritoService.checkout(email, this.claveCheckout() ?? undefined).subscribe({
       next: (res) => {
         this.claveCheckout.set(null);
-        const orden = res.ordenId ? ` Orden N° ${res.ordenId.slice(0, 8)}.` : '';
-        this.mensaje.set(`${orden ? orden.trim().slice(0, -1) : 'Orden'} registrada por ${this.precio(res.totalClp)}. Pendiente de pago con WebPay`);
+        this.mensaje.set(res.ordenId ? 'Orden N° ' + res.ordenId.slice(0, 8) + ' recibida.' : 'Compra recibida.');
+
         this.ordenId.set(res.ordenId ?? '');
         this.totalPago.set(res.totalClp);
         this.cargar();
@@ -179,19 +184,45 @@ export class Carrito {
     });
   }
 
-  /** Consulta acotada: la orden puede tardar en publicarse por RabbitMQ. */
+  /** Espera la confirmación de stock antes de ofrecer el pago. */
   private esperarOrden(ordenId: string): void {
+    if (this.consultandoOrden()) return;
+    this.consultandoOrden.set(true);
     this.registrando.set(true);
+    this.puedePagar.set(false);
     this.errorRegistro.set('');
-    this.ordenes.consultar(ordenId).pipe(retry({ count: 4, delay: 800 })).subscribe({
-      next: () => {
-        this.registrando.set(false);
-        this.mensaje.update((texto) => `${texto} Orden registrada, ya puedes pagar.`);
-      },
-      error: () => {
-        this.registrando.set(false);
-        this.errorRegistro.set('La orden se está registrando. Puedes consultar nuevamente.');
-      },
+    timer(0, 850).pipe(
+      take(6),
+      exhaustMap(() => this.ordenes.consultar(ordenId).pipe(
+        timeout(1800),
+        catchError(() => of(null)),
+      )),
+      filter(orden => orden !== null && orden.estado !== 'REGISTRADA'),
+      take(1),
+      defaultIfEmpty(null),
+      takeUntilDestroyed(this.destroy),
+    ).subscribe(orden => {
+      this.consultandoOrden.set(false);
+      this.registrando.set(false);
+      const numero = ordenId.slice(0, 8);
+      switch (orden?.estado) {
+        case 'RESERVADA':
+          this.totalPago.set(orden.totalClp);
+          this.puedePagar.set(true);
+          this.mensaje.set('Orden N° ' + numero + ' reservada. Ya puedes pagar.');
+          break;
+        case 'SIN_STOCK':
+          this.mensaje.set('La orden N° ' + numero + ' no pudo reservarse por falta de stock.');
+          break;
+        case 'PAGO_PENDIENTE':
+        case 'PAGO_APROBADO':
+        case 'CANCELADA':
+        case 'EXPIRADA':
+          this.mensaje.set('Consulta el estado de la orden N° ' + numero + ' en Mis órdenes.');
+          break;
+        default:
+          this.errorRegistro.set('Todavía no se confirma la reserva. Puedes consultar nuevamente.');
+      }
     });
   }
 }

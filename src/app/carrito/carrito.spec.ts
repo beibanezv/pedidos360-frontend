@@ -1,8 +1,9 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 
 import { Carrito } from './carrito';
+import { OrdenDTO } from '../core/models/orden';
 import { CarritoService } from '../services/carrito.service';
 import { ProductoService } from '../services/producto.service';
 import { OrdenService } from '../services/orden.service';
@@ -22,7 +23,7 @@ describe('Carrito (checkout C2)', () => {
   let checkout: jasmine.Spy;
   let consultar: jasmine.Spy;
 
-  function configurar(consulta = NEVER): Carrito {
+  function configurar(consulta: Observable<OrdenDTO> = NEVER): Carrito {
     TestBed.resetTestingModule();
     checkout = jasmine.createSpy('checkout').and.returnValue(of(checkoutOk));
     consultar = jasmine.createSpy('consultar').and.returnValue(consulta);
@@ -71,6 +72,39 @@ describe('Carrito (checkout C2)', () => {
     expect((componente as any).registrando()).toBeTrue();
     expect((componente as any).ordenId()).toBe('o-1');
   });
+
+  it('ofrece Webpay solo cuando Órdenes confirma la reserva', fakeAsync(() => {
+    const orden = {
+      ordenId: 'o-1', usuarioId: 'u-1', totalClp: 17990, estado: 'REGISTRADA',
+      itemsJson: '[]', createdAt: '',
+    };
+    const componente = configurar(of(orden));
+    consultar.and.returnValues(of(orden), of({ ...orden, estado: 'RESERVADA' }));
+
+    void componente.finalizarCompra();
+    flushMicrotasks();
+    tick(0);
+    expect((componente as any).puedePagar()).toBeFalse();
+    expect((componente as any).registrando()).toBeTrue();
+
+    tick(850);
+    expect((componente as any).puedePagar()).toBeTrue();
+    expect((componente as any).totalPago()).toBe(17990);
+  }));
+
+  it('informa falta de stock sin ofrecer Webpay', fakeAsync(() => {
+    const componente = configurar(of({
+      ordenId: 'o-1', usuarioId: 'u-1', totalClp: 17990, estado: 'SIN_STOCK',
+      itemsJson: '[]', createdAt: '',
+    }));
+
+    void componente.finalizarCompra();
+    flushMicrotasks();
+    tick(0);
+    expect((componente as any).puedePagar()).toBeFalse();
+    expect((componente as any).mensaje()).toContain('falta de stock');
+    expect((componente as any).registrando()).toBeFalse();
+  }));
 
   it('un 409 por stock informa el problema sin vaciar la vista', async () => {
     TestBed.resetTestingModule();

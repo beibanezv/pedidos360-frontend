@@ -9,7 +9,7 @@ export type TarjetaDemo = 'APROBACION' | 'RECHAZO';
 export interface Pago {
   pagoId: string;
   ordenId: string;
-  resultado: 'APROBADO' | 'RECHAZADO' | 'BLOQUEADO';
+  resultado: 'APROBADO' | 'RECHAZADO' | 'BLOQUEADO' | 'PENDIENTE';
   totalClp: number;
   ocurrioEn: string;
 }
