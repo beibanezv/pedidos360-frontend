@@ -1,5 +1,6 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EMPTY, catchError, exhaustMap, take, takeWhile, timeout, timer } from 'rxjs';
 import { RouterLink } from '@angular/router';
 
 import { formatPrecio } from '../core/models/producto';
@@ -52,6 +53,31 @@ export class Ordenes {
     });
   }
 
+  actualizarOrden(id: string): void {
+    this.ordenService.consultar(id).pipe(timeout(5000), takeUntilDestroyed(this.destroy)).subscribe({
+      next: actual => {
+        this.ordenes.update(lista => lista.map(o => o.ordenId === id ? actual : o));
+        this.cargarPago(id);
+      },
+      error: () => this.registrarEstado(id, this.pagos()[id]?.pago ?? null, false,
+        'No se pudo actualizar la orden. Vuelve a intentarlo.'),
+    });
+  }
+
+  protected esperandoConfirmacion(orden: OrdenDTO, estado?: EstadoPago): boolean {
+    return orden.estado === 'RESERVADA' &&
+      (estado?.pago?.resultado === 'APROBADO' || estado?.pago?.resultado === 'PENDIENTE');
+  }
+
+  protected estadoVisible(orden: OrdenDTO, estado?: EstadoPago): string {
+    return this.esperandoConfirmacion(orden, estado) ? 'Confirmación de la orden pendiente' : orden.estado;
+  }
+
+  protected puedePagar(orden: OrdenDTO, estado?: EstadoPago): boolean {
+    return orden.estado === 'RESERVADA' && !orden.requiereRevision && !estado?.ocupado && !estado?.error &&
+      !this.esperandoConfirmacion(orden, estado);
+  }
+
   cargarPago(id: string): void {
     if (this.pagos()[id]?.ocupado) return;
     this.registrarEstado(id, this.pagos()[id]?.pago ?? null, true);
@@ -63,7 +89,8 @@ export class Ordenes {
 
   pagar(id: string, tarjeta: string): void {
     const estado = this.pagos()[id];
-    if (!estado || estado.ocupado || estado.error || estado.pago?.resultado === 'APROBADO' ||
+    const orden = this.ordenes().find(o => o.ordenId === id);
+    if (!estado || !orden || !this.puedePagar(orden, estado) ||
         (tarjeta !== 'APROBACION' && tarjeta !== 'RECHAZO')) return;
     this.registrarEstado(id, estado.pago, true);
     this.experiencia.pagar(id, tarjeta).pipe(takeUntilDestroyed(this.destroy)).subscribe({
@@ -74,5 +101,17 @@ export class Ordenes {
 
   private registrarEstado(id: string, pago: Pago | null, ocupado = false, error = ''): void {
     this.pagos.update(anteriores => ({ ...anteriores, [id]: { pago, ocupado, error } }));
+    if (ocupado || error || !pago || !['APROBADO', 'PENDIENTE'].includes(pago.resultado)) return;
+    const consulta = this.pagos()[id];
+    // La confirmación llega a Órdenes por RabbitMQ después de la respuesta de Pagos.
+    timer(0, 1500).pipe(
+      take(5),
+      exhaustMap(() => this.ordenService.consultar(id).pipe(timeout(3000), catchError(() => EMPTY))),
+      takeWhile(o => o.estado === 'RESERVADA' || o.estado === 'PAGO_PENDIENTE', true),
+      takeUntilDestroyed(this.destroy),
+    ).subscribe(actual => {
+      if (this.pagos()[id] !== consulta) return;
+      this.ordenes.update(lista => lista.map(o => o.ordenId === id ? actual : o));
+    });
   }
 }
