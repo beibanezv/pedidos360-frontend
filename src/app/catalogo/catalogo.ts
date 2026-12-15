@@ -51,16 +51,20 @@ export class Catalogo {
         catchError(() => of(null)),
       );
       // Kafka puede tardar en reflejar la ficha. Mantén la lista visible durante la consulta.
+      let recibida = false;
       const consulta = (trasDetalle
         ? timer(450, 1350).pipe(take(4), exhaustMap(obtener))
-        : obtener()).subscribe(productos => {
-        if (productos) {
-          this.recomendados.set(productos);
-          this.estadoRecomendados.set('listo');
-        } else if (!trasDetalle || this.estadoRecomendados() !== 'listo') {
-          this.estadoRecomendados.set('error');
-        }
-      });
+        : obtener()).subscribe({
+          next: productos => {
+            if (productos === null) return;
+            recibida = true;
+            this.recomendados.set(productos);
+            this.estadoRecomendados.set('listo');
+          },
+          complete: () => {
+            if (!recibida) this.estadoRecomendados.set('error');
+          },
+        });
       onCleanup(() => consulta.unsubscribe());
     });
   }

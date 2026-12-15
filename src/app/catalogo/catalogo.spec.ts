@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { Catalogo } from './catalogo';
 import { AuthService } from '../core/security/auth.service';
@@ -63,6 +63,25 @@ describe('Catalogo (recomendaciones)', () => {
     fixture.detectChanges();
     expect(sugerencias.textContent).toContain(alternativa.titulo);
     expect(recomendaciones).toHaveBeenCalledTimes(5);
+    fixture.destroy();
+  }));
+
+  it('avisa si fallan todos los sondeos y permite recuperarse', fakeAsync(() => {
+    const { fixture, recomendaciones } = configurar();
+    const panel = fixture.nativeElement.querySelector('.recomendaciones');
+    recomendaciones.and.returnValue(throwError(() => new Error('503')));
+    fixture.componentInstance.abrirDetalle(ficha, fixture.nativeElement.querySelector('dialog'));
+    fixture.detectChanges();
+    tick(500);
+    fixture.detectChanges();
+    expect(panel.textContent).toContain(vinilo.titulo);
+    tick(5000);
+    fixture.detectChanges();
+    expect(panel.textContent).toContain('No pudimos');
+    recomendaciones.and.returnValue(of([]));
+    panel.querySelector('button').click();
+    fixture.detectChanges();
+    expect(panel.textContent).toContain('No hay sugerencias');
     fixture.destroy();
   }));
 
