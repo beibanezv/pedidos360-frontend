@@ -6,6 +6,7 @@ import { ExperienciaService } from '../services/experiencia.service';
 import { environment } from '../../environments/environment';
 
 describe('MetricasPanel (M08)', () => {
+  const gatewayOriginal = environment.useGateway;
   const urlOriginal = environment.metricasWsUrl;
   const WebSocketOriginal = (globalThis as any).WebSocket;
 
@@ -14,6 +15,7 @@ describe('MetricasPanel (M08)', () => {
   });
 
   afterEach(() => {
+    environment.useGateway = gatewayOriginal;
     environment.metricasWsUrl = urlOriginal;
     (globalThis as any).WebSocket = WebSocketOriginal;
     jasmine.clock().uninstall();
@@ -64,30 +66,33 @@ describe('MetricasPanel (M08)', () => {
     expect(panel.estado()).toContain('No llegaron datos');
   });
 
-  it('abre el socket con el ticket codificado y envía la suscripción al abrir', () => {
-    const sockets: any[] = [];
-    (globalThis as any).WebSocket = class {
-      onopen?: () => void;
-      send = jasmine.createSpy('send');
-      close = jasmine.createSpy('close');
-      constructor(readonly url: string) { sockets.push(this); }
-    };
-    const ticket = jasmine.createSpy('ticketMetricas').and.returnValue(of({ ticket: 'abc 123' }));
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      imports: [MetricasPanel],
-      providers: [{ provide: ExperienciaService, useValue: { ticketMetricas: ticket } }],
-    });
-    const fixture = TestBed.createComponent(MetricasPanel);
-    fixture.detectChanges();
+  for (const gateway of [true, false]) {
+    it('autentica el socket con ' + (gateway ? 'Gateway' : 'Spring'), () => {
+    environment.useGateway = gateway;
+      const sockets: any[] = [];
+      (globalThis as any).WebSocket = class {
+        onopen?: () => void;
+        send = jasmine.createSpy('send');
+        close = jasmine.createSpy('close');
+        constructor(readonly url: string) { sockets.push(this); }
+      };
+      const ticket = jasmine.createSpy('ticketMetricas').and.returnValue(of({ ticket: 'abc 123' }));
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [MetricasPanel],
+        providers: [{ provide: ExperienciaService, useValue: { ticketMetricas: ticket } }],
+      });
+      const fixture = TestBed.createComponent(MetricasPanel);
+      fixture.detectChanges();
 
-    const panel = fixture.componentInstance as any;
-    panel.conectar();
-    const socket = sockets[0];
-    expect(socket.url).toBe('wss://panel.test/ws/metricas?ticket=abc%20123');
-    socket.onopen();
-    expect(socket.send).toHaveBeenCalledOnceWith('{"action":"suscribir"}');
-    panel.desconectar();
-    expect(socket.close).toHaveBeenCalledTimes(1);
-  });
+      const panel = fixture.componentInstance as any;
+      panel.conectar();
+      const socket = sockets[0];
+      expect(socket.url).toBe(gateway ? 'wss://panel.test/ws/metricas?ticket=abc%20123' : 'wss://panel.test/ws/metricas');
+      socket.onopen();
+      expect(socket.send).toHaveBeenCalledOnceWith(gateway ? '{"action":"suscribir"}' : 'abc 123');
+      panel.desconectar();
+      expect(socket.close).toHaveBeenCalledTimes(1);
+    });
+  }
 });
