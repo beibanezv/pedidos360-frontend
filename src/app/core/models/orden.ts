@@ -9,6 +9,7 @@ export interface OrdenDTO {
   usuarioId: string;
   totalClp: number;
   estado: string;
+  requiereRevision?: boolean;
   itemsJson: string;
   createdAt: string;
 }

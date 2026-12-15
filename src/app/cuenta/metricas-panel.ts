@@ -82,16 +82,18 @@ export class MetricasPanel {
     }
     const intento = ++this.intento;
     this.conectando.set(true);
-    this.estado.set('Abriendo conexión segura…');
+    this.estado.set(environment.useGateway ? 'Conectando. Los datos se actualizan cada minuto.' : 'Conectando…');
     this.servicio.ticketMetricas().pipe(timeout(8000), takeUntilDestroyed(this.destroy)).subscribe({
       next: ({ ticket }) => {
         if (intento !== this.intento) return;
         try {
-          const socket = new WebSocket(environment.metricasWsUrl + '?ticket=' + encodeURIComponent(ticket));
+          const gateway = environment.useGateway;
+          const url = environment.metricasWsUrl + (gateway ? '?ticket=' + encodeURIComponent(ticket) : '');
+          const socket = new WebSocket(url);
           this.socket = socket;
           this.esperarDatos();
           socket.onopen = () => {
-            if (this.socket === socket) socket.send(JSON.stringify({ action: 'suscribir' }));
+            if (this.socket === socket) socket.send(gateway ? JSON.stringify({ action: 'suscribir' }) : ticket);
           };
           socket.onmessage = event => {
             if (this.socket !== socket) return;
