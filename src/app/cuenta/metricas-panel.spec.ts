@@ -41,7 +41,7 @@ describe('MetricasPanel (M08)', () => {
     expect(panel.estado()).toContain('Se agotaron los reintentos');
   });
 
-  it('mantiene el panel conectado mientras espera el broadcast de cada minuto', () => {
+  it('reconecta sola cuando vence la espera de datos', () => {
     jasmine.clock().install();
     (globalThis as any).WebSocket = class {
       onopen?: () => void;
@@ -62,8 +62,11 @@ describe('MetricasPanel (M08)', () => {
     panel.conectar();
     jasmine.clock().tick(8_000);
     expect(panel.estado()).not.toContain('No llegaron datos');
-    jasmine.clock().tick(85_000);
+    jasmine.clock().tick(82_500);
     expect(panel.estado()).toContain('No llegaron datos');
+    jasmine.clock().tick(1_500);
+    expect(ticket).toHaveBeenCalledTimes(2);
+    expect(panel.estado()).not.toContain('Se agotaron');
   });
 
   for (const gateway of [true, false]) {

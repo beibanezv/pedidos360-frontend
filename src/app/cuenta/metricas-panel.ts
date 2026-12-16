@@ -135,9 +135,12 @@ export class MetricasPanel {
 
   private fallo(mensaje: string): void {
     this.reintentos++;
-    this.cerrar(this.reintentos >= MAX_REINTENTOS
+    const agotado = this.reintentos >= MAX_REINTENTOS;
+    this.cerrar(agotado
       ? 'Se agotaron los reintentos. Vuelve a cargar la página para intentar de nuevo.'
-      : mensaje);
+      : mensaje, agotado);
+    // La sesión del ticket dura 5 min: al vencer, se pide otro y se retoma sin que el usuario haga nada.
+    if (!agotado) setTimeout(() => this.conectar(), 1000);
   }
 
   private esperarDatos(): void {
@@ -145,7 +148,7 @@ export class MetricasPanel {
     this.espera = setTimeout(() => this.fallo('No llegaron datos. Vuelve a conectar.'), ESPERA_DATOS_MS);
   }
 
-  private cerrar(mensaje: string): void {
+  private cerrar(mensaje: string, limpiar = true): void {
     this.intento++;
     clearTimeout(this.espera);
     const socket = this.socket;
@@ -153,7 +156,7 @@ export class MetricasPanel {
     socket?.close();
     this.conectando.set(false);
     this.conectado.set(false);
-    this.metricas.set(null);
+    if (limpiar) this.metricas.set(null);
     this.estado.set(mensaje);
   }
 }
