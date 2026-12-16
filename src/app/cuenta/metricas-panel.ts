@@ -76,10 +76,12 @@ export class MetricasPanel {
 
   conectar(): void {
     if (!this.habilitado || this.conectado() || this.conectando()) return;
-    if (this.reintentos >= MAX_REINTENTOS) {
-      this.estado.set('Se agotaron los reintentos. Vuelve a cargar la página para intentar de nuevo.');
-      return;
-    }
+    this.reintentos = 0;
+    this.abrirConexion();
+  }
+
+  private abrirConexion(): void {
+    clearTimeout(this.espera);
     const intento = ++this.intento;
     this.conectando.set(true);
     this.estado.set(environment.useGateway ? 'Conectando. Los datos se actualizan cada minuto.' : 'Conectando…');
@@ -109,14 +111,14 @@ export class MetricasPanel {
               this.estado.set('Recibiendo datos en vivo.');
               this.esperarDatos();
             } catch {
-              this.fallo('No se pudieron leer las métricas. Vuelve a conectar.');
+              this.fallo('No se pudieron leer las métricas.');
             }
           };
           socket.onclose = () => {
-            if (this.socket === socket) this.fallo('La conexión se cerró. Vuelve a conectar.');
+            if (this.socket === socket) this.fallo('La conexión se cerró.');
           };
           socket.onerror = () => {
-            if (this.socket === socket) this.fallo('No se pudo conectar con las métricas. Intenta de nuevo.');
+            if (this.socket === socket) this.fallo('No se pudo conectar con las métricas.');
           };
         } catch {
           this.fallo('No se pudo abrir el panel. Intenta de nuevo.');
@@ -137,15 +139,18 @@ export class MetricasPanel {
     this.reintentos++;
     const agotado = this.reintentos >= MAX_REINTENTOS;
     this.cerrar(agotado
-      ? 'Se agotaron los reintentos. Vuelve a cargar la página para intentar de nuevo.'
-      : mensaje, agotado);
+      ? 'Se agotaron los reintentos. Pulsa «Conectar panel» para volver a intentar.'
+      : mensaje + ' Reintentando…', agotado);
     // La sesión del ticket dura 5 min: al vencer, se pide otro y se retoma sin que el usuario haga nada.
-    if (!agotado) setTimeout(() => this.conectar(), 1000);
+    if (!agotado) {
+      this.conectando.set(true);
+      this.espera = setTimeout(() => this.abrirConexion(), 1000);
+    }
   }
 
   private esperarDatos(): void {
     clearTimeout(this.espera);
-    this.espera = setTimeout(() => this.fallo('No llegaron datos. Vuelve a conectar.'), ESPERA_DATOS_MS);
+    this.espera = setTimeout(() => this.fallo('No llegaron datos.'), ESPERA_DATOS_MS);
   }
 
   private cerrar(mensaje: string, limpiar = true): void {

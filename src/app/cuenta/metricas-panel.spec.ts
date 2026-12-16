@@ -21,7 +21,8 @@ describe('MetricasPanel (M08)', () => {
     jasmine.clock().uninstall();
   });
 
-  it('detiene los reintentos después de tres fallos de autorización', () => {
+  it('limita los reintentos automáticos y permite conectar de nuevo desde el botón', () => {
+    jasmine.clock().install();
     const ticket = jasmine.createSpy('ticketMetricas').and.returnValue(throwError(() => new Error('403')));
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -33,12 +34,16 @@ describe('MetricasPanel (M08)', () => {
 
     const panel = fixture.componentInstance as any;
     panel.conectar();
-    panel.conectar();
-    panel.conectar();
-    panel.conectar();
+    jasmine.clock().tick(10_000);
 
     expect(ticket).toHaveBeenCalledTimes(3);
     expect(panel.estado()).toContain('Se agotaron los reintentos');
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('button').click();
+    expect(ticket).toHaveBeenCalledTimes(4);
+    fixture.destroy();
+    jasmine.clock().tick(5_000);
+    expect(ticket).toHaveBeenCalledTimes(4);
   });
 
   it('reconecta sola cuando vence la espera de datos', () => {
