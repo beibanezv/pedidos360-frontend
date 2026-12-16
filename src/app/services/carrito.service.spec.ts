@@ -29,6 +29,25 @@ describe('CarritoService', () => {
 
   afterEach(() => http.verify());
 
+  it('carga las dos unidades existentes al entrar y suma la tercera sin abrir el carrito', () => {
+    service.reiniciarContador();
+    service.obtenerCarrito().subscribe();
+    http.expectOne('http://localhost:8082/carrito').flush({ items: [{ cantidad: 2 }] });
+    expect(service.count()).toBe(2);
+    service.agregarItem(producto).subscribe();
+    http.expectOne('http://localhost:8082/carrito/items').flush({ id: 'nueva' });
+    expect(service.count()).toBe(3);
+    service.reiniciarContador();
+    expect(service.count()).toBe(0);
+  });
+
+  it('ignora la lectura de una sesión anterior al cerrar sesión', () => {
+    service.obtenerCarrito().subscribe();
+    service.reiniciarContador();
+    http.expectOne('http://localhost:8082/carrito').flush({ items: [{ cantidad: 4 }] });
+    expect(service.count()).toBe(0);
+  });
+
   it('agregarItem envía productoId + cantidad + precioUnitarioClp', () => {
     service.agregarItem(producto, 2).subscribe();
 

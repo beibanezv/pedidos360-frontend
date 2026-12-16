@@ -25,7 +25,7 @@
       } @else {
         <a routerLink="/login" class="btn-ghost">Ingresar</a>
       }
-      <a class="cart" routerLink="/carrito"><span>Carrito</span><span class="cart-badge">{{ carrito.count() }}</span></a>
+      <a class="cart" routerLink="/carrito"><span>Carrito</span><span class="cart-badge">{{ carrito.contadorListo() || !(auth.logueado() || cognito.logueadoCognito()) ? carrito.count() : '…' }}</span></a>
     </div>
   </div>
 </nav>

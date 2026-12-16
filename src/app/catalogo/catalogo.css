@@ -1,1 +1,54 @@
+:host { display: block; padding-top: clamp(28px, 4vw, 54px); }
 .section-head .count { flex-shrink: 0; }
+
+.filtros {
+  padding-bottom: 24px;
+  gap: 8px;
+}
+
+.chip {
+  background: transparent;
+  cursor: pointer;
+}
+
+.chip.activo,
+.chip.activo:hover {
+  background: var(--copper);
+  border-color: var(--copper);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.vacio {
+  padding: 40px 24px;
+  border: 1px dashed var(--hair);
+  border-radius: 4px;
+  text-align: center;
+}
+
+.vacio .lead {
+  margin: 0 auto 20px;
+}
+
+@media (max-width: 640px) {
+  .section-head {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+
+  .filtros {
+    gap: 8px;
+    padding-bottom: 20px;
+  }
+
+  .chip {
+    flex: 1 1 auto;
+    min-height: 40px;
+    padding: 9px 12px;
+    text-align: center;
+  }
+
+  .vacio {
+    padding: 28px 16px;
+  }
+}

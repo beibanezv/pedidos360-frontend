@@ -1,18 +1,25 @@
-import { Component, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, effect, inject } from '@angular/core';
+import { Router } from '@angular/router';
 
 import { AuthService } from '../core/security/auth.service';
 import { CognitoAuthService } from '../core/security/cognito-auth.service';
 
 @Component({
   selector: 'app-login',
-  imports: [RouterLink],
   templateUrl: './login.html',
 })
 export class Login {
   protected readonly auth = inject(AuthService);
   protected readonly cognito = inject(CognitoAuthService);
   private readonly router = inject(Router);
+
+  constructor() {
+    effect(() => {
+      if (this.auth.logueado() || this.cognito.logueadoCognito()) {
+        void this.router.navigateByUrl('/', { replaceUrl: true });
+      }
+    });
+  }
 
   entrarLocal(usuario: string, clave: string): void {
     if (!usuario.trim() || !clave) return;

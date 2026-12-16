@@ -18,6 +18,11 @@ export class OrdenService {
     return this.http.get<OrdenDTO[]>(`${this.base}/ordenes`);
   }
 
+  cancelar(id: string) {
+    return this.http.post<{ estado: 'CANCELADA' }>(
+      `${this.base}/ordenes/${encodeURIComponent(id)}/cancelar`, { motivo: 'CANCELA' });
+  }
+
   /** Consulta acotada para confirmar que la orden ya se puede pagar. */
   consultar(ordenId: string): Observable<OrdenDTO> {
     return this.http.get<OrdenDTO>(`${this.base}/ordenes/${encodeURIComponent(ordenId)}`);

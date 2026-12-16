@@ -1,21 +1,34 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 
-import { Categoria, Producto } from '../core/models/producto';
+import { Categoria, Producto, formatPrecio } from '../core/models/producto';
 import { ProductoService } from '../services/producto.service';
+
+// Reponer cuando queden 5 o menos unidades; el umbral se muestra en el resumen.
+const UMBRAL_BAJO = 5;
 
 @Component({
   selector: 'app-admin',
   template: `
     <main class="wrap">
-      <section class="cuenta">
+      <section class="cuenta admin">
         <h1>Panel de administración</h1>
         <p class="lead">
           Accesible solo para el rol <span class="role-chip admin">Admin</span>.
-          Crear y eliminar productos consume ms-productos con tu token (POST/DELETE).
+          Crea productos, repón stock y elimina los que ya no vendas.
         </p>
         @if (mensaje()) {
-          <p class="lead">{{ mensaje() }}</p>
+          <p class="lead" role="status">{{ mensaje() }}</p>
         }
+
+        <h2>Resumen de inventario</h2>
+        <dl class="resumen">
+          <div><dt>Productos</dt><dd>{{ resumen().productos }}</dd></div>
+          <div><dt>Unidades</dt><dd>{{ resumen().unidades }}</dd></div>
+          <div><dt>Valor inventario</dt><dd>{{ formatPrecio(resumen().valor) }}</dd></div>
+          <div><dt>Stock bajo (≤ {{ umbralBajo }})</dt><dd [class.alerta]="resumen().bajos > 0">{{ resumen().bajos }}</dd></div>
+          <div><dt>Agotados</dt><dd [class.alerta]="resumen().agotados > 0">{{ resumen().agotados }}</dd></div>
+        </dl>
+
         <h2>Agregar producto</h2>
         <form class="login-form" (submit)="$event.preventDefault(); crear(nombre.value, artista.value, categoria.value, precio.value, stock.value, descripcion.value)">
           <label class="campo">
@@ -48,15 +61,84 @@ import { ProductoService } from '../services/producto.service';
           </label>
           <button class="btn-primary" type="submit">Crear producto</button>
         </form>
-        <h2>Catálogo actual ({{ lista().length }})</h2>
-        @for (p of lista(); track p.id) {
-          <div class="row">
-            <span>{{ p.titulo }} — {{ p.artista }} (stock: {{ p.stock }})</span>
-            <button class="btn-ghost" type="button" (click)="eliminar(p.id)">Eliminar</button>
-          </div>
-        }
+
+        <h2>Inventario ({{ lista().length }})</h2>
+        <ul class="inventario">
+          @for (p of lista(); track p.id) {
+            <li class="fila">
+              <div class="producto">
+                <strong>{{ p.titulo }}</strong>
+                <span class="artist">{{ p.artista }} · {{ p.etiqueta }}</span>
+              </div>
+              <span class="price">{{ formatPrecio(p.precio) }}</span>
+              <span class="stock" [class.bajo]="p.stock > 0 && p.stock <= umbralBajo" [class.agotado]="p.stock === 0">
+                {{ p.stock === 0 ? 'Agotado' : p.stock + ' en stock' }}
+              </span>
+              <div class="acciones">
+                @if (editando() === p.id) {
+                  <input #stockNuevo class="stock-input" type="number" min="0" step="1" [value]="p.stock"
+                    aria-label="Nuevo stock"
+                    (keydown.enter)="guardarStock(p, stockNuevo.value)"
+                    (keydown.escape)="editando.set(null)" />
+                  <button class="btn-ghost" type="button" [disabled]="guardando()" (click)="guardarStock(p, stockNuevo.value)">Guardar</button>
+                  <button class="btn-ghost" type="button" [disabled]="guardando()" (click)="editando.set(null)">Cancelar</button>
+                } @else if (confirmando() === p.id) {
+                  <span class="aviso">¿Eliminar «{{ p.titulo }}»?</span>
+                  <button class="btn-ghost peligro" type="button" (click)="eliminar(p.id)">Sí, eliminar</button>
+                  <button class="btn-ghost" type="button" (click)="confirmando.set(null)">Cancelar</button>
+                } @else {
+                  <button class="btn-ghost" type="button" (click)="editarStock(p.id)">Editar stock</button>
+                  <button class="btn-ghost" type="button" (click)="confirmando.set(p.id)">Eliminar</button>
+                }
+              </div>
+            </li>
+          } @empty {
+            <li class="lead">Sin productos en el catálogo.</li>
+          }
+        </ul>
       </section>
     </main>
+  `,
+  styles: `
+    .cuenta.admin { max-width: 960px; }
+    h2 { margin-top: 32px; }
+    .resumen {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px;
+      background: var(--hair); border: 1px solid var(--hair); margin: 16px 0 0;
+    }
+    .resumen > div { background: var(--ink); padding: 12px 14px; display: grid; gap: 4px; }
+    .resumen dt { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.05em; color: var(--sage); }
+    .resumen dd { margin: 0; font-family: 'IBM Plex Mono', monospace; font-size: 18px; color: var(--paper); }
+    .resumen dd.alerta { color: var(--copper); }
+    .inventario { list-style: none; padding: 0; margin: 16px 0 0; border-top: 1px solid var(--hair); }
+    .fila {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto;
+      align-items: center; gap: 12px 24px; padding: 14px 0;
+      border-bottom: 1px solid var(--hair);
+    }
+    .producto { display: grid; gap: 4px; min-width: 0; }
+    .producto strong { font-size: 15px; }
+    .stock {
+      font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.04em;
+      padding: 5px 10px; border-radius: 20px; border: 1px solid var(--sage); color: var(--sage);
+      white-space: nowrap;
+    }
+    .stock.bajo { border-color: var(--copper); color: var(--copper); }
+    .stock.agotado { border-color: var(--rust); color: var(--rust); }
+    .acciones { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+    .aviso { font-size: 12px; color: var(--paper-dim); }
+    .stock-input {
+      width: 80px; padding: 6px 8px; background: var(--panel); color: var(--paper);
+      border: 1px solid var(--copper); border-radius: 4px;
+      font-family: 'IBM Plex Mono', monospace; font-size: 13px;
+    }
+    .btn-ghost:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-ghost.peligro { border-color: var(--rust); color: var(--rust); }
+    @media (max-width: 640px) {
+      .fila { grid-template-columns: minmax(0, 1fr) auto; }
+      .producto { grid-column: 1 / -1; }
+      .acciones { grid-column: 1 / -1; justify-content: flex-start; }
+    }
   `,
 })
 export class Admin implements OnInit {
@@ -64,7 +146,22 @@ export class Admin implements OnInit {
 
   protected readonly lista = signal<Producto[]>([]);
   protected readonly mensaje = signal('');
+  protected readonly confirmando = signal<string | null>(null);
+  protected readonly editando = signal<string | null>(null);
+  protected readonly guardando = signal(false);
+  protected readonly umbralBajo = UMBRAL_BAJO;
+  protected readonly formatPrecio = formatPrecio;
   protected readonly categorias: Categoria[] = ['vinilo', 'tornamesa', 'audifono', 'amplificador'];
+  protected readonly resumen = computed(() => {
+    const items = this.lista();
+    return {
+      productos: items.length,
+      unidades: items.reduce((total, p) => total + p.stock, 0),
+      valor: items.reduce((total, p) => total + p.precio * p.stock, 0),
+      bajos: items.filter((p) => p.stock > 0 && p.stock <= UMBRAL_BAJO).length,
+      agotados: items.filter((p) => p.stock === 0).length,
+    };
+  });
 
   ngOnInit(): void {
     this.recargar();
@@ -95,7 +192,63 @@ export class Admin implements OnInit {
       });
   }
 
+  editarStock(id: string): void {
+    this.confirmando.set(null);
+    this.mensaje.set('');
+    this.editando.set(id);
+  }
+
+  guardarStock(p: Producto, valor: string): void {
+    if (this.guardando()) return;
+    const texto = valor.trim();
+    const nuevo = Number(texto);
+    if (!/^\d+$/.test(texto) || !Number.isSafeInteger(nuevo)) {
+      this.mensaje.set('El stock debe ser un número entero de 0 o más.');
+      return;
+    }
+    this.guardando.set(true);
+    // El PUT reemplaza el producto completo: se relee justo antes para no pisar
+    // cambios ajenos con la copia vieja de la fila. El backend no tiene CAS, así
+    // que una escritura concurrente entre esta lectura y el PUT aún puede ganar.
+    this.productos.getProductos().subscribe({
+      next: (items) => {
+        const fresco = items.find((i) => i.id === p.id);
+        if (!fresco) {
+          this.guardando.set(false);
+          this.editando.set(null);
+          this.mensaje.set('Ese producto ya no está en el catálogo.');
+          this.recargar();
+          return;
+        }
+        if (fresco.stock !== p.stock) {
+          this.guardando.set(false);
+          this.editando.set(null);
+          this.mensaje.set(`El stock cambió mientras editabas (ahora ${fresco.stock}). Revisa e intenta de nuevo.`);
+          this.recargar();
+          return;
+        }
+        this.productos.actualizar(fresco.id, { ...fresco.raw, stock: nuevo }).subscribe({
+          next: () => {
+            this.guardando.set(false);
+            this.editando.set(null);
+            this.mensaje.set('Stock actualizado.');
+            this.recargar();
+          },
+          error: (err) => {
+            this.guardando.set(false);
+            this.mensaje.set('No se pudo actualizar el stock: ' + (err?.status ?? ''));
+          },
+        });
+      },
+      error: () => {
+        this.guardando.set(false);
+        this.mensaje.set('No se pudo verificar el stock actual. Intenta de nuevo.');
+      },
+    });
+  }
+
   eliminar(id: string): void {
+    this.confirmando.set(null);
     this.productos.eliminar(id).subscribe({
       next: () => {
         this.mensaje.set('Producto eliminado.');

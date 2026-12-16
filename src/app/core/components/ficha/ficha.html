@@ -1,15 +1,24 @@
 <dialog #dialogo class="detalle-producto" aria-labelledby="detalle-titulo">
   <h2 id="detalle-titulo">{{ detalle()?.titulo }}</h2>
   @if (detalle(); as producto) {
-    <p class="artist">{{ producto.artista }} · {{ producto.etiqueta }}</p>
-    @if (cargandoDetalle()) {
-      <p class="lead" role="status">Cargando detalles…</p>
-    } @else if (detalleError()) {
-      <p class="lead" role="status">No se pudo consultar la ficha actualizada.</p>
-    } @else if (producto.descripcion) {
-      <p class="lead">{{ producto.descripcion }}</p>
-    }
-    <p class="price">{{ precio(producto.precio) }} · {{ producto.stock > 0 ? 'Disponible' : 'Sin stock' }}</p>
+    <div class="ficha-cuerpo">
+      <div class="sleeve ficha-arte">
+        <app-producto-arte [arte]="producto.arte" [fondo]="producto.fondo" [acento]="producto.acento" />
+      </div>
+      <div class="ficha-info">
+        <p class="artist">{{ producto.artista }} · {{ producto.etiqueta }}</p>
+        @if (cargandoDetalle()) {
+          <p class="lead" role="status">Cargando detalles…</p>
+        } @else if (detalleError()) {
+          <p class="lead" role="status">No se pudo consultar la ficha actualizada.</p>
+        } @else if (producto.descripcion) {
+          <p class="lead ficha-descripcion">{{ producto.descripcion }}</p>
+        } @else {
+          <p class="lead ficha-descripcion">Sin descripción disponible.</p>
+        }
+        <p class="price">{{ precio(producto.precio) }} · {{ producto.stock > 0 ? 'Disponible' : 'Sin stock' }}</p>
+      </div>
+    </div>
   }
   <div class="row">
     <button type="button" class="btn-ghost" autofocus (click)="dialogo.close()">Cerrar</button>

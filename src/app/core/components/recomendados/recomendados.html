@@ -2,12 +2,13 @@
   <section class="recomendaciones" aria-labelledby="recomendaciones-titulo">
     <div class="section-head">
       <div>
-        <p class="eyebrow">Para ti</p>
-        <h2 id="recomendaciones-titulo">Sigue tu hilo musical</h2>
+        <p class="eyebrow">Tu selección</p>
+        <h2 id="recomendaciones-titulo">Recomendados para ti</h2>
       </div>
       <button type="button" class="btn-ghost" [disabled]="estado() === 'cargando'"
         (click)="actualizar()">Actualizar</button>
     </div>
+    <p class="afinidad-texto">Según tu última ficha, te mostramos productos de la misma categoría que aún no has visto y tienen stock.</p>
     @switch (estado()) {
       @case ('cargando') { <p class="lead" role="status">Buscando recomendaciones…</p> }
       @case ('error') { <p class="lead" role="status">No pudimos cargar tus recomendaciones. Intenta actualizar.</p> }

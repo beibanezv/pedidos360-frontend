@@ -8,7 +8,7 @@
         <p class="eyebrow">Catálogo</p>
         <h2>Catálogo completo</h2>
       </div>
-      <span class="count">{{ productos().length }} productos</span>
+      <span class="count" aria-live="polite">{{ productosFiltrados().length }} {{ productosFiltrados().length === 1 ? 'producto' : 'productos' }}</span>
     </div>
 
     @if (cargando()) {
@@ -17,24 +17,40 @@
       <p class="lead">{{ errorMensaje() }}</p>
       <button type="button" class="btn-ghost" (click)="cargarCatalogo()">Reintentar</button>
     } @else {
-      <div class="grid">
-        @for (p of productos(); track p.id) {
-          <article class="product-card">
-            <div class="sleeve">
-              <app-producto-arte [arte]="p.arte" [fondo]="p.fondo" [acento]="p.acento" />
-            </div>
-            <div class="info">
-               <h3><button type="button" class="detalle-boton" aria-haspopup="dialog"
-                 (click)="ficha.abrir(p)">{{ p.titulo }}</button></h3>
-              <p class="artist">{{ p.artista }}</p>
-              <div class="row">
-                <span class="price">{{ precio(p.precio) }}</span>
-                <app-boton-agregar [producto]="p" />
-              </div>
-            </div>
-          </article>
+      <div class="chips filtros" role="group" aria-label="Filtrar por categoría">
+        @for (c of categorias; track c.valor) {
+          <button type="button" class="chip" [class.activo]="categoriaActiva() === c.valor"
+            [attr.aria-pressed]="categoriaActiva() === c.valor" (click)="filtrar(c.valor)">{{ c.etiqueta }}</button>
         }
       </div>
+
+      @if (productosFiltrados().length) {
+        <div class="grid">
+          @for (p of productosFiltrados(); track p.id) {
+            <article class="product-card">
+              <div class="sleeve">
+                <app-producto-arte [arte]="p.arte" [fondo]="p.fondo" [acento]="p.acento" />
+              </div>
+              <div class="info">
+                 <h3><button type="button" class="detalle-boton" aria-haspopup="dialog"
+                   (click)="ficha.abrir(p)">{{ p.titulo }}</button></h3>
+                <p class="artist">{{ p.artista }}</p>
+                <div class="row">
+                  <span class="price">{{ precio(p.precio) }}</span>
+                  <app-boton-agregar [producto]="p" />
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      } @else {
+        <div class="vacio" role="status">
+          <p class="lead">{{ categoriaActiva() ? 'No hay productos en esta categoría.' : 'No hay productos disponibles por ahora.' }}</p>
+          @if (categoriaActiva()) {
+            <button type="button" class="btn-ghost" (click)="filtrar(null)">Ver todos</button>
+          }
+        </div>
+      }
     }
   </section>
 </main>

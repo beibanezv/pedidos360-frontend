@@ -19,6 +19,19 @@ export class CarritoService {
   private readonly backend = inject(HttpBackend);
 
   private readonly totalItems = signal(0);
+  private readonly disponible = signal(true);
+  readonly contadorListo = this.disponible.asReadonly();
+  private version = 0;
+
+  reiniciarContador(): void {
+    this.version++;
+    this.totalItems.set(0);
+    this.contadorNoDisponible();
+  }
+
+  contadorNoDisponible(): void {
+    this.disponible.set(false);
+  }
 
   /** Cantidad total de ítems, para el badge del navbar. */
   readonly count = this.totalItems.asReadonly();
@@ -28,15 +41,23 @@ export class CarritoService {
   }
 
   obtenerCarrito(): Observable<CarritoDTO> {
+    const version = ++this.version;
     return this.http.get<CarritoDTO>(`${this.base}/carrito`).pipe(
-      tap((carrito) => this.totalItems.set(cantidadTotal(carrito.items))),
+      tap(carrito => {
+        if (version !== this.version) return;
+        this.totalItems.set(cantidadTotal(carrito.items));
+        this.disponible.set(true);
+      }),
     );
   }
 
   agregarItem(producto: Producto, cantidad = 1): Observable<CarritoItemDTO> {
     const body = { productoId: producto.id, cantidad, precioUnitarioClp: producto.precio };
     return this.http.post<CarritoItemDTO>(`${this.base}/carrito/items`, body).pipe(
-      tap(() => this.totalItems.update((n) => n + cantidad)),
+      tap(() => {
+        if (this.disponible()) this.totalItems.update(n => n + cantidad);
+        else this.obtenerCarrito().subscribe({ error: () => this.contadorNoDisponible() });
+      }),
     );
   }
 
@@ -67,7 +88,11 @@ export class CarritoService {
     const params = email ? { email } : undefined;
     const headers = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined;
     return this.http.post<CheckoutDTO>(`${this.base}/carrito/checkout`, null, { params, headers }).pipe(
-      tap(() => this.totalItems.set(0)),
+      tap(() => {
+        this.version++;
+        this.totalItems.set(0);
+        this.disponible.set(true);
+      }),
     );
   }
 }

@@ -10,9 +10,9 @@ const ESPERA_DATOS_MS = 90_000;
 
 const MEDIDAS = [
   { clave: 'vistasProducto', etiqueta: 'Fichas consultadas' },
-  { clave: 'productosAgregados', etiqueta: 'Productos agregados' },
+  { clave: 'productosAgregados', etiqueta: 'Veces que se agregó al carrito' },
   { clave: 'pagosAprobados', etiqueta: 'Pagos aprobados' },
-  { clave: 'alertasAntifraude', etiqueta: 'Bloqueos antifraude' },
+  { clave: 'alertasAntifraude', etiqueta: 'Intentos de pago bloqueados' },
 ] as const;
 type Metricas = Record<typeof MEDIDAS[number]['clave'], number>;
 
@@ -21,20 +21,20 @@ type Metricas = Record<typeof MEDIDAS[number]['clave'], number>;
   template: `
     <section aria-labelledby="metricas-titulo">
       <h2 id="metricas-titulo">Actividad en vivo</h2>
-      <p class="lead">Últimas 24 horas en la tienda · Solo administradores</p>
+      <p class="lead">Actividad de toda la tienda en las últimas 24 horas · Actualización cada minuto</p>
       @if (metricas(); as datos) {
         <dl>
           @for (medida of medidas; track medida.clave) {
             <div><dt>{{ medida.etiqueta }}</dt><dd>{{ datos[medida.clave] }}</dd></div>
           }
         </dl>
+        <p class="lectura">Las consultas y adiciones cuentan acciones repetidas. Los bloqueos son intentos, no personas.</p>
+        <p class="lectura">Última lectura a las {{ ultimaLectura() }}.</p>
       }
       @if (habilitado) {
         <div class="conexion">
           <p class="lead" role="status">{{ estado() }}</p>
-          @if (conectado() || conectando()) {
-            <button type="button" class="btn-ghost" (click)="desconectar()">Desconectar</button>
-          } @else {
+          @if (!conectado() && !conectando()) {
             <button type="button" class="btn-ghost" (click)="conectar()">Conectar panel</button>
           }
         </div>
@@ -46,13 +46,12 @@ type Metricas = Record<typeof MEDIDAS[number]['clave'], number>;
   styles: `
     section { margin-block: 28px; padding-block: 20px; border-block: 1px solid var(--hair); }
     section > .lead { margin-top: 6px; }
-    dl { display: grid; margin: 18px 0 8px; }
-    dl > div {
-      display: flex; justify-content: space-between; gap: 16px; padding: 8px 0;
-      border-bottom: 1px solid var(--hair); align-items: baseline;
-    }
-    dd { margin: 0; color: var(--copper); font-family: 'IBM Plex Mono', monospace; }
-    .conexion { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
+    dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap: 12px; margin: 22px 0; }
+    dl > div { display: flex; flex-direction: column-reverse; justify-content: flex-end;
+      padding: 20px; background: var(--panel); border: 1px solid var(--hair); border-radius: 6px; }
+    dt, .lectura { font-size: 14px; line-height: 1.5; color: var(--paper-dim); }
+    dd { margin: 0 0 12px; color: var(--copper); font: 32px 'IBM Plex Mono', monospace; }
+    .conexion { margin-top: 16px; display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
     .conexion p { margin: 0; }
   `,
 })
@@ -63,6 +62,7 @@ export class MetricasPanel {
   private espera?: ReturnType<typeof setTimeout>;
   private intento = 0;
   private reintentos = 0;
+  protected readonly ultimaLectura = signal('');
   protected readonly medidas = MEDIDAS;
   protected readonly habilitado = !!environment.metricasWsUrl;
   protected readonly metricas = signal<Metricas | null>(null);
@@ -72,6 +72,7 @@ export class MetricasPanel {
 
   constructor() {
     this.destroy.onDestroy(() => this.desconectar());
+    this.conectar();
   }
 
   conectar(): void {
@@ -105,6 +106,7 @@ export class MetricasPanel {
                 throw new Error();
               }
               this.metricas.set(datos);
+              this.ultimaLectura.set(new Date().toLocaleTimeString('es-CL'));
               this.reintentos = 0;
               this.conectando.set(false);
               this.conectado.set(true);

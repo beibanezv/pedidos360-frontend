@@ -1,5 +1,5 @@
 import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { NEVER, Observable, of, throwError } from 'rxjs';
 
 import { Carrito } from './carrito';
@@ -22,6 +22,7 @@ const checkoutOk = {
 describe('Carrito (checkout C2)', () => {
   let checkout: jasmine.Spy;
   let consultar: jasmine.Spy;
+  let navegar: jasmine.Spy;
 
   function configurar(consulta: Observable<OrdenDTO> = NEVER): Carrito {
     TestBed.resetTestingModule();
@@ -57,6 +58,7 @@ describe('Carrito (checkout C2)', () => {
         { provide: CognitoAuthService, useValue: { logueadoCognito: () => false, claimsCognito: () => ({}) } },
       ],
     });
+    navegar = spyOn(TestBed.inject(Router), 'navigate').and.returnValue(Promise.resolve(true));
     const fixture = TestBed.createComponent(Carrito);
     fixture.detectChanges();
     return fixture.componentInstance;
@@ -73,7 +75,7 @@ describe('Carrito (checkout C2)', () => {
     expect((componente as any).ordenId()).toBe('o-1');
   });
 
-  it('ofrece Webpay solo cuando Órdenes confirma la reserva', fakeAsync(() => {
+  it('navega al pago al confirmar Órdenes la reserva', fakeAsync(() => {
     const orden = {
       ordenId: 'o-1', usuarioId: 'u-1', totalClp: 17990, estado: 'REGISTRADA',
       itemsJson: '[]', createdAt: '',
@@ -84,15 +86,30 @@ describe('Carrito (checkout C2)', () => {
     void componente.finalizarCompra();
     flushMicrotasks();
     tick(0);
-    expect((componente as any).puedePagar()).toBeFalse();
     expect((componente as any).registrando()).toBeTrue();
 
+    expect(navegar).not.toHaveBeenCalled();
     tick(850);
-    expect((componente as any).puedePagar()).toBeTrue();
-    expect((componente as any).totalPago()).toBe(17990);
+    expect(navegar).toHaveBeenCalledWith(['/pago', 'o-1'], {
+      replaceUrl: true,
+    });
   }));
 
-  it('informa falta de stock sin ofrecer Webpay', fakeAsync(() => {
+  it('no navega al pago si la reserva requiere revisión', fakeAsync(() => {
+    const componente = configurar(of({
+      ordenId: 'o-1', usuarioId: 'u-1', totalClp: 17990, estado: 'RESERVADA',
+      requiereRevision: true, itemsJson: '[]', createdAt: '',
+    }));
+
+    void componente.finalizarCompra();
+    flushMicrotasks();
+    tick(0);
+
+    expect(navegar).not.toHaveBeenCalled();
+    expect((componente as any).mensaje()).toContain('Mis órdenes');
+  }));
+
+  it('informa falta de stock sin navegar al pago', fakeAsync(() => {
     const componente = configurar(of({
       ordenId: 'o-1', usuarioId: 'u-1', totalClp: 17990, estado: 'SIN_STOCK',
       itemsJson: '[]', createdAt: '',
@@ -101,7 +118,7 @@ describe('Carrito (checkout C2)', () => {
     void componente.finalizarCompra();
     flushMicrotasks();
     tick(0);
-    expect((componente as any).puedePagar()).toBeFalse();
+    expect(navegar).not.toHaveBeenCalled();
     expect((componente as any).mensaje()).toContain('falta de stock');
     expect((componente as any).registrando()).toBeFalse();
   }));

@@ -70,3 +70,10 @@
 .ordenes .actions {
   margin-top: 24px;
 }
+
+.orden { padding-block: 28px; }
+.orden > .btn-ghost, .orden > .btn-primary { margin: 14px 10px 4px 0; }
+.orden details { margin-top: 14px; }
+.orden summary { color: var(--paper-dim); cursor: pointer; }
+.orden .fecha { font: 13px 'IBM Plex Mono', monospace; color: var(--paper-dim); margin-bottom: 10px; }
+.orden-items { margin-bottom: 16px; }

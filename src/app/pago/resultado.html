@@ -2,7 +2,7 @@
   <section class="resultado">
     @if (cargando()) {
       <h1>Verificando tu pago…</h1>
-      <p class="lead">Consultando el estado registrado por el servidor.</p>
+      <p class="lead">Un momento, por favor.</p>
     } @else if (error()) {
       <h1>No se pudo verificar</h1>
       <p class="error" role="alert">{{ error() }}</p>
@@ -16,20 +16,20 @@
       @switch (p.resultado) {
         @case ('APROBADO') {
           <h1 class="aprobado">¡Pago aprobado!</h1>
+          <p class="lead">Gracias por tu compra. Puedes revisar el detalle en Mis órdenes.</p>
         }
         @case ('PENDIENTE') {
           <h1 class="pendiente">Pago en verificación</h1>
-          <p class="lead">El pago quedó pendiente. Todavía no hay confirmación de aprobación.</p>
+          <p class="lead">Estamos confirmando tu pago. Puedes volver a consultar en unos momentos.</p>
         }
         @default {
           <h1 class="rechazado">Pago no aprobado</h1>
-          <p class="lead">El intento no fue aprobado. Verifica el estado antes de decidir qué hacer.</p>
+          <p class="lead">Tu pago no fue aprobado. Revisa el detalle de tu orden en Mis órdenes.</p>
         }
       }
       <p class="lead">
         Orden N° {{ p.ordenId.slice(0, 8) }} · Monto {{ precio(p.totalClp) }}
       </p>
-      <p class="estado">Resultado registrado por el servidor: {{ p.resultado }}</p>
       @if (p.resultado === 'APROBADO') {
         <a routerLink="/ordenes" class="btn-primary">Ver mis órdenes</a>
       } @else {

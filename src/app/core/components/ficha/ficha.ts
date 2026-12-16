@@ -3,12 +3,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 
 import { BotonAgregar } from '../boton-agregar/boton-agregar';
+import { ProductoArte } from '../producto-arte/producto-arte';
 import { Producto, formatPrecio } from '../../models/producto';
 import { ProductoService } from '../../../services/producto.service';
 
 @Component({
   selector: 'app-ficha',
-  imports: [BotonAgregar],
+  imports: [BotonAgregar, ProductoArte],
   templateUrl: './ficha.html',
   styleUrl: './ficha.css',
 })

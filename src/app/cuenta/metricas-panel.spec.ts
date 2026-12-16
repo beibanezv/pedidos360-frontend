@@ -33,7 +33,7 @@ describe('MetricasPanel (M08)', () => {
     fixture.detectChanges();
 
     const panel = fixture.componentInstance as any;
-    panel.conectar();
+    expect(ticket).toHaveBeenCalledTimes(1);
     jasmine.clock().tick(10_000);
 
     expect(ticket).toHaveBeenCalledTimes(3);

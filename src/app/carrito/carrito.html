@@ -1,6 +1,6 @@
 <main class="wrap">
   <section class="carrito">
-    <h1>Tu carrito</h1>
+    <h1>{{ ordenId() ? 'Preparando tu orden' : 'Tu carrito' }}</h1>
 
     <!-- Fuera de la rama de items: tras el checkout el carrito queda vacío y el
          mensaje de confirmación debe seguir visible. -->
@@ -13,21 +13,23 @@
         <p class="lead">{{ errorRegistro() }}</p>
         <button type="button" class="btn-ghost" (click)="reintentarRegistro()">Reintentar consulta</button>
       }
-      @if (ordenId() && puedePagar()) {
-        <a [routerLink]="['/pago', ordenId()]" [queryParams]="{ total: totalPago() }" class="btn-primary">
-          Pagar con WebPay
-        </a>
+      @if (ordenId()) {
+        <a routerLink="/ordenes" class="btn-ghost">Ver mis órdenes</a>
       }
     }
 
-    @if (cargando()) {
-      <p class="lead">Cargando carrito…</p>
-    } @else if (error()) {
-      <p class="lead">{{ error() }}</p>
-    } @else if (items().length === 0) {
-      <p class="lead">Tu carrito está vacío.</p>
-      <a routerLink="/catalogo" class="btn-primary">Ir al catálogo</a>
-    } @else {
+    <!-- Con ordenId solo se muestra el paso de reserva (mensajes arriba):
+         sin filas, totales ni "carrito vacío". -->
+    @if (!ordenId()) {
+      @if (cargando()) {
+        <p class="lead">Cargando carrito…</p>
+      } @else if (error()) {
+        <p class="lead">{{ error() }}</p>
+      } @else if (items().length === 0) {
+        <p class="lead">Tu carrito está vacío.</p>
+        <a routerLink="/ordenes" class="btn-ghost">Ver mis órdenes y reservas</a>
+        <a routerLink="/catalogo" class="btn-primary">Ir al catálogo</a>
+      } @else {
       <div class="rows">
         @for (v of itemsVista(); track v.item.id) {
           <div class="carrito-row">
@@ -62,18 +64,21 @@
 
       <div class="actions">
         <a routerLink="/catalogo" class="btn-ghost">Seguir comprando</a>
-        <button type="button" class="btn-primary" (click)="finalizarCompra()" [disabled]="registrando()">
+        <button type="button" class="btn-primary" [hidden]="pideEmail()" (click)="finalizarCompra()" [disabled]="registrando()">
           {{ registrando() ? 'Registrando compra…' : 'Finalizar compra' }}
         </button>
       </div>
-
-      @if (pideEmail()) {
-        <div class="email-checkout">
-          <p class="lead">Tu cuenta no trae correo: ¿a dónde enviamos la confirmación?</p>
-          <input type="email" placeholder="tu@correo.cl" [value]="emailCompra()" (input)="emailCompra.set($any($event.target).value)" />
-          <button type="button" class="btn-primary" (click)="confirmarConEmail()">Confirmar compra</button>
-        </div>
       }
+    }
+
+    <!-- Único input de correo: fuera de la cadena del carrito para que un
+         correo inválido no lo oculte y no se duplique tras el checkout. -->
+    @if (pideEmail() && !ordenId()) {
+      <div class="email-checkout">
+        <p class="lead">¿A qué correo enviamos la confirmación?</p>
+        <input aria-label="Correo de confirmación" autocomplete="email" type="email" placeholder="tu@correo.cl" [value]="emailCompra()" (input)="emailCompra.set($any($event.target).value)" />
+        <button type="button" class="btn-primary" (click)="confirmarConEmail()">Confirmar compra</button>
+      </div>
     }
   </section>
 </main>

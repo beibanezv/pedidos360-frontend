@@ -51,15 +51,15 @@ describe('Resultado (M10)', () => {
     const { fixture } = crear({ ordenId: 'orden-1' }, () => of(aprobado));
 
     expect(texto(fixture)).toContain('¡Pago aprobado!');
-    expect(texto(fixture)).toContain('APROBADO');
+    expect(texto(fixture)).toContain('Gracias por tu compra');
   });
 
   it('muestra «pago en verificación» sin afirmar aprobación cuando el backend devuelve PENDIENTE', () => {
     const { fixture } = crear({ ordenId: 'orden-1' }, () => of({ ...aprobado, resultado: 'PENDIENTE' }));
 
     expect(texto(fixture)).toContain('Pago en verificación');
-    expect(texto(fixture)).toContain('Todavía no hay confirmación de aprobación');
-    expect(texto(fixture)).toContain('PENDIENTE');
+    expect(texto(fixture)).toContain('Estamos confirmando tu pago');
+    expect(texto(fixture)).toContain('Reintentar consulta');
     expect(texto(fixture)).not.toContain('¡Pago aprobado!');
     expect(botonReintentar(fixture)).toBeDefined();
   });
@@ -79,7 +79,7 @@ describe('Resultado (M10)', () => {
     const { fixture, consultar } = crear({ ordenId: 'orden-1' }, () => of({ ...aprobado, resultado: 'RECHAZADO' }));
 
     expect(texto(fixture)).toContain('Pago no aprobado');
-    expect(texto(fixture)).toContain('Verifica el estado');
+    expect(texto(fixture)).toContain('Revisa el detalle');
     botonReintentar(fixture).click();
     fixture.detectChanges();
 
