@@ -3,13 +3,14 @@ import { RouterLink } from '@angular/router';
 
 import { BotonAgregar } from '../core/components/boton-agregar/boton-agregar';
 import { ProductoArte } from '../core/components/producto-arte/producto-arte';
+import { Ficha } from '../core/components/ficha/ficha';
 import { Recomendados } from '../core/components/recomendados/recomendados';
 import { Producto, formatPrecio } from '../core/models/producto';
 import { ProductoService } from '../services/producto.service';
 
 @Component({
   selector: 'app-home',
-  imports: [ProductoArte, BotonAgregar, Recomendados, RouterLink],
+  imports: [Ficha, ProductoArte, BotonAgregar, Recomendados, RouterLink],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })

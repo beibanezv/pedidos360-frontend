@@ -20,7 +20,7 @@
                   <app-producto-arte [arte]="p.arte" [fondo]="p.fondo" [acento]="p.acento" />
                 </div>
                 <div class="info">
-                  <h3>{{ p.titulo }}</h3>
+                  <h3><button type="button" class="detalle-boton" aria-haspopup="dialog" (click)="consultar.emit(p)">{{ p.titulo }}</button></h3>
                   <p class="artist">{{ p.artista }}</p>
                   <div class="row">
                     <span class="price">{{ precio(p.precio) }}</span>

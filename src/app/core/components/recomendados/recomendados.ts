@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { Subscription, catchError, exhaustMap, of, take, timeout, timer } from 'rxjs';
 
 import { Producto, formatPrecio } from '../../models/producto';
@@ -22,6 +22,7 @@ export class Recomendados {
 
   /** Cada incremento pide un refresco con sondeo corto (Kafka puede ir un paso atrás). */
   readonly refrescar = input(0);
+  readonly consultar = output<Producto>();
 
   protected readonly enSesion = computed(() => this.auth.logueado() || this.cognito.logueadoCognito());
   protected readonly lista = signal<Producto[]>([]);
