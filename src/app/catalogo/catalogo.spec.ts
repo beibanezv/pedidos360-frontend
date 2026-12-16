@@ -12,17 +12,23 @@ import { Producto } from '../core/models/producto';
 import { ExperienciaService } from '../services/experiencia.service';
 import { ProductoService } from '../services/producto.service';
 
-describe('Catalogo (recomendaciones)', () => {
+describe('Catalogo', () => {
   const ficha = new Producto({
     id: 'tornamesa', nombre: 'Tornamesa A', artistaOMarca: 'Ensayo',
     categoria: 'tornamesa', precioClp: 18990, stock: 4,
   });
   const alternativa = new Producto({ ...ficha.raw, id: 'otra', nombre: 'Tornamesa B' });
   const vinilo = new Producto({ ...ficha.raw, id: 'vinilo', nombre: 'Vinilo A', categoria: 'vinilo' });
+  const catalogo = [
+    new Producto({ ...ficha.raw, id: 'v1', nombre: 'Vinilo Uno', categoria: 'vinilo', precioClp: 15000, stock: 5 }),
+    new Producto({ ...ficha.raw, id: 'v2', nombre: 'Vinilo Dos', categoria: 'vinilo', precioClp: 18000, stock: 2 }),
+    ficha,
+    new Producto({ ...ficha.raw, id: 'a1', nombre: 'Audífonos Uno', categoria: 'audifono', precioClp: 50000, stock: 3 }),
+  ];
 
   let http: HttpTestingController;
 
-  function configurar(conSesion = true) {
+  function configurar(conSesion = true, lista: Producto[] = [ficha]) {
     const sesion = signal(conSesion);
     const recomendaciones = jasmine.createSpy('recomendaciones')
       .and.returnValues(of([vinilo]), of([vinilo]), of([alternativa]), of([alternativa]), of([alternativa]));
@@ -34,7 +40,7 @@ describe('Catalogo (recomendaciones)', () => {
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { logueado: () => false } },
         { provide: CognitoAuthService, useValue: { logueadoCognito: sesion } },
-        { provide: ProductoService, useValue: { getProductos: () => of([ficha]), getDetalle: () => of(ficha) } },
+        { provide: ProductoService, useValue: { getProductos: () => of(lista), getDetalle: () => of(ficha) } },
         { provide: ExperienciaService, useValue: { recomendaciones } },
       ],
     });
@@ -152,5 +158,84 @@ describe('Catalogo (recomendaciones)', () => {
     expect(dialogo.open).toBeTrue();
     expect(dialogo.textContent).toContain('Reintentar');
     fixture.destroy();
+  });
+
+  describe('filtros de categoría', () => {
+    function botones(fixture: ReturnType<typeof configurar>['fixture']): HTMLButtonElement[] {
+      return Array.from(fixture.nativeElement.querySelectorAll('.filtros .chip')) as HTMLButtonElement[];
+    }
+
+    function boton(fixture: ReturnType<typeof configurar>['fixture'], texto: string): HTMLButtonElement {
+      const encontrado = botones(fixture).find((b) => b.textContent?.trim() === texto);
+      if (!encontrado) throw new Error(`No se encontró el botón ${texto}`);
+      return encontrado;
+    }
+
+    it('ofrece las cinco categorías y filtra actualizando conteo y estado seleccionado', () => {
+      const { fixture } = configurar(true, catalogo);
+      const grupo = fixture.nativeElement.querySelector('[role="group"]');
+      expect(grupo.getAttribute('aria-label')).toBe('Filtrar por categoría');
+      expect(botones(fixture).map((b) => b.textContent?.trim()))
+        .toEqual(['Todos', 'Vinilos', 'Tornamesas', 'Audífonos', 'Amplificadores']);
+
+      const conteo = fixture.nativeElement.querySelector('.count');
+      expect(conteo.textContent.trim()).toBe('4 productos');
+      expect(boton(fixture, 'Todos').getAttribute('aria-pressed')).toBe('true');
+      expect(boton(fixture, 'Vinilos').getAttribute('aria-pressed')).toBe('false');
+
+      boton(fixture, 'Vinilos').click();
+      fixture.detectChanges();
+
+      expect(boton(fixture, 'Todos').getAttribute('aria-pressed')).toBe('false');
+      expect(boton(fixture, 'Vinilos').getAttribute('aria-pressed')).toBe('true');
+      expect(conteo.textContent.trim()).toBe('2 productos');
+      const tarjetas = fixture.nativeElement.querySelectorAll('.featured .grid .product-card');
+      expect(tarjetas.length).toBe(2);
+      expect(fixture.nativeElement.querySelector('.featured .grid').textContent).toContain('Vinilo Uno');
+      expect(fixture.nativeElement.querySelector('.featured .grid').textContent).not.toContain('Tornamesa A');
+      fixture.destroy();
+    });
+
+    it('usa singular en el conteo y muestra el estado vacío con retorno a Todos', () => {
+      const { fixture } = configurar(true, catalogo);
+      const conteo = fixture.nativeElement.querySelector('.count');
+
+      boton(fixture, 'Tornamesas').click();
+      fixture.detectChanges();
+      expect(conteo.textContent.trim()).toBe('1 producto');
+      expect(fixture.nativeElement.querySelectorAll('.featured .grid .product-card').length).toBe(1);
+
+      boton(fixture, 'Amplificadores').click();
+      fixture.detectChanges();
+      expect(conteo.textContent.trim()).toBe('0 productos');
+      expect(boton(fixture, 'Amplificadores').getAttribute('aria-pressed')).toBe('true');
+      expect(fixture.nativeElement.querySelector('.featured .grid')).toBeNull();
+      const vacio = fixture.nativeElement.querySelector('.vacio');
+      expect(vacio.textContent).toContain('No hay productos en esta categoría');
+
+      const volver = vacio.querySelector('button') as HTMLButtonElement;
+      expect(volver.textContent.trim()).toBe('Ver todos');
+      volver.click();
+      fixture.detectChanges();
+      expect(boton(fixture, 'Todos').getAttribute('aria-pressed')).toBe('true');
+      expect(conteo.textContent.trim()).toBe('4 productos');
+      expect(fixture.nativeElement.querySelectorAll('.featured .grid .product-card').length).toBe(4);
+      fixture.destroy();
+    });
+
+    it('filtra Audífonos y no pierde recomendaciones ni ficha', () => {
+      const { fixture } = configurar(true, catalogo);
+      boton(fixture, 'Audífonos').click();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.count').textContent.trim()).toBe('1 producto');
+      expect(fixture.nativeElement.querySelector('.featured .grid').textContent).toContain('Audífonos Uno');
+      expect(fixture.nativeElement.querySelector('.recomendaciones')).toBeTruthy();
+
+      fixture.nativeElement.querySelector('.featured .detalle-boton').click();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('dialog').open).toBeTrue();
+      fixture.destroy();
+    });
   });
 });

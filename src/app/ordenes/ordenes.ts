@@ -1,6 +1,7 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, catchError, exhaustMap, take, takeWhile, timeout, timer } from 'rxjs';
+import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
 import { formatPrecio } from '../core/models/producto';
@@ -17,7 +18,7 @@ interface EstadoPago {
 
 @Component({
   selector: 'app-ordenes',
-  imports: [RouterLink],
+  imports: [RouterLink, DatePipe],
   templateUrl: './ordenes.html',
   styleUrls: ['../carrito/carrito.css', './ordenes.css'],
 })
@@ -30,6 +31,9 @@ export class Ordenes {
   protected readonly cargando = signal(true);
   protected readonly error = signal('');
   protected readonly ordenes = signal<OrdenDTO[]>([]);
+  protected readonly confirmar = signal('');
+  protected readonly cancelando = signal('');
+  protected readonly aviso = signal('');
   protected readonly pagos = signal<Partial<Record<string, EstadoPago>>>({});
   /** id de producto → nombre; si falla el catálogo queda vacío y se muestra un texto genérico. */
   protected readonly nombres = signal<Record<string, string>>({});
@@ -60,7 +64,7 @@ export class Ordenes {
         this.ordenes.set(ordenes);
         // Al volver del proveedor, el resultado de Pagos puede llegar antes que RabbitMQ.
         for (const orden of ordenes) {
-          if (orden.estado === 'RESERVADA' && !orden.requiereRevision) this.cargarPago(orden.ordenId);
+          if (['RESERVADA', 'REGISTRADA'].includes(orden.estado) && !orden.requiereRevision) this.cargarPago(orden.ordenId);
         }
         this.cargando.set(false);
       },
@@ -88,11 +92,49 @@ export class Ordenes {
   }
 
   protected estadoVisible(orden: OrdenDTO, estado?: EstadoPago): string {
-    return this.esperandoConfirmacion(orden, estado) ? 'Confirmación de la orden pendiente' : orden.estado;
+    if (orden.requiereRevision) return 'En revisión';
+    if (this.esperandoConfirmacion(orden, estado)) return 'Confirmando pago';
+    switch (orden.estado) {
+      case 'REGISTRADA':
+        if (estado?.pago?.resultado === 'APROBADO') return 'Pago aprobado · Registro histórico';
+        if (estado?.pago?.resultado === 'PENDIENTE') return 'Pago en verificación';
+        return this.vencida(orden) ? 'Registro histórico sin reserva vigente' : 'Esperando reserva de stock';
+      case 'RESERVADA': return this.vencida(orden) ? 'Reserva vencida' : 'Pendiente de pago';
+      case 'PAGO_APROBADO': return 'Pagada';
+      case 'PAGO_PENDIENTE': return 'Pago en verificación';
+      case 'CANCELADA': return 'Cancelada';
+      case 'EXPIRADA': return 'Reserva vencida';
+      case 'SIN_STOCK': return 'Sin stock';
+      default: return orden.estado.replaceAll('_', ' ');
+    }
+  }
+
+  protected vencida(o: OrdenDTO): boolean {
+    return !!o.reservaExpiraEn && Date.parse(o.reservaExpiraEn) <= Date.now();
+  }
+
+  cancelar(o: OrdenDTO): void {
+    if (this.confirmar() !== o.ordenId || this.cancelando() || !this.puedePagar(o, this.pagos()[o.ordenId])) return;
+    this.cancelando.set(o.ordenId);
+    this.aviso.set('');
+    this.ordenService.cancelar(o.ordenId).pipe(timeout(10000), takeUntilDestroyed(this.destroy)).subscribe({
+      next: res => {
+        this.ordenes.update(lista => lista.map(actual => actual.ordenId === o.ordenId ? { ...actual, estado: res.estado } : actual));
+        this.cancelando.set('');
+        this.confirmar.set('');
+        this.aviso.set('Se canceló la orden ' + this.numero(o.ordenId) + '.');
+      },
+      error: () => {
+        this.cancelando.set('');
+        this.confirmar.set('');
+        this.aviso.set('No pudimos confirmar la cancelación. Comprueba el estado actualizado.');
+        this.cargar();
+      },
+    });
   }
 
   protected puedePagar(orden: OrdenDTO, estado?: EstadoPago): boolean {
-    return orden.estado === 'RESERVADA' && !orden.requiereRevision && !!estado && !estado.ocupado && !estado.error &&
+    return orden.estado === 'RESERVADA' && !this.vencida(orden) && this.cancelando() !== orden.ordenId && !orden.requiereRevision && !!estado && !estado.ocupado && !estado.error &&
       !this.esperandoConfirmacion(orden, estado);
   }
 
@@ -119,6 +161,7 @@ export class Ordenes {
 
   private registrarEstado(id: string, pago: Pago | null, ocupado = false, error = ''): void {
     this.pagos.update(anteriores => ({ ...anteriores, [id]: { pago, ocupado, error } }));
+    if (this.ordenes().some(o => o.ordenId === id && o.estado === 'REGISTRADA')) return;
     if (ocupado || error || !pago || !['APROBADO', 'PENDIENTE'].includes(pago.resultado)) return;
     const consulta = this.pagos()[id];
     // La confirmación llega a Órdenes por RabbitMQ después de la respuesta de Pagos.

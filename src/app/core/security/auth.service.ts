@@ -54,6 +54,7 @@ export class AuthService {
   private readonly broadcast = inject(MsalBroadcastService);
   private readonly http = inject(HttpClient);
 
+  readonly iniciando = signal(true);
   readonly logueado = signal(this.auth.instance.getAllAccounts().length > 0);
   readonly claims = signal<TokenClaims>({});
 
@@ -87,7 +88,10 @@ export class AuthService {
 
     this.broadcast.inProgress$
       .pipe(filter((status) => status === InteractionStatus.None))
-      .subscribe(() => this.sincronizar());
+      .subscribe(() => {
+        void this.sincronizar();
+        this.iniciando.set(false);
+      });
   }
 
   login(): void {

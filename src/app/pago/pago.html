@@ -1,9 +1,11 @@
 <main class="wrap">
   <section class="pago">
-    <h1>Pagar con WebPay</h1>
+    <p class="eyebrow">Pago de la orden</p>
+    <h1>Resumen de tu orden</h1>
     <p class="lead">
       Orden N° {{ ordenId().slice(0, 8) }} · Total a pagar
-      <strong>{{ precio(total()) }}</strong>
+      @if (total() !== null) { <strong>{{ precio(total()!) }}</strong> }
+      @else { <span>{{ error() ? 'No disponible' : 'Verificando…' }}</span> }
     </p>
 
     @if (error()) {
@@ -12,12 +14,12 @@
     }
 
     <div class="actions">
-      <button type="button" class="btn-primary" (click)="iniciar()" [disabled]="cargando() || !ordenId()">
+      <button type="button" class="btn-primary" (click)="iniciar()" [disabled]="cargando() || total() === null">
         {{ cargando() ? 'Conectando con WebPay…' : 'Pagar con WebPay' }}
       </button>
-      <a routerLink="/carrito" class="btn-ghost">Volver al carrito</a>
+      <a routerLink="/ordenes" class="btn-ghost">Pagar después</a>
     </div>
 
-    <p class="nota">Serás redirigido a la pasarela segura de Transbank. Usa las tarjetas de prueba de integración.</p>
+    <p class="nota">Encuentra tu reserva en Mis órdenes para pagar o cancelar antes de que venza. Al pagar, serás redirigido a la pasarela segura de Transbank. Usa las tarjetas de prueba de integración.</p>
   </section>
 </main>

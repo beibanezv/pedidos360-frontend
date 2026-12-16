@@ -10,6 +10,7 @@ export interface OrdenDTO {
   totalClp: number;
   estado: string;
   requiereRevision?: boolean;
+  reservaExpiraEn?: string | null;
   itemsJson: string;
   createdAt: string;
 }

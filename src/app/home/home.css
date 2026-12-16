@@ -1,4 +1,12 @@
 /* Estanterías curadas del home: cada una muestra una selección, no el catálogo entero. */
+/* Hero a dos mitades: el disco ocupa toda su columna sin tocar el copy compacto. */
+.hero-copy { flex: 1 1 0; min-width: 0; }
+.hero-art { flex: 1 1 0; min-width: 0; }
+.hero-art svg { display: block; width: min(100%, 540px); max-width: 540px; margin-inline: auto; }
+
+@media (max-width: 760px) {
+  .hero-art svg { width: min(100%, 380px); }
+}
 .estante {
   margin-bottom: 56px;
 }
@@ -62,4 +70,10 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
   }
+}
+
+.hero { padding-block: clamp(36px, 5vw, 68px); gap: clamp(24px, 4vw, 52px); }
+@media (max-width: 800px) {
+  .hero-copy, .hero-art { flex-basis: auto; width: 100%; }
+  .hero-art svg { max-width: 285px; }
 }

@@ -31,7 +31,7 @@ export class CognitoCallback implements OnInit {
     }
     try {
       await this.cognito.completarLogin(code, state);
-      this.router.navigate(['/cuenta']);
+      this.router.navigateByUrl('/', { replaceUrl: true });
     } catch {
       this.mensaje.set('No se pudo canjear el código (revisa redirect URI y PKCE).');
     }

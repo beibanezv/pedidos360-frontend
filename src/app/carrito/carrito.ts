@@ -1,6 +1,6 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { catchError, defaultIfEmpty, exhaustMap, filter, forkJoin, of, take, timeout, timer } from 'rxjs';
 
 import { Producto, formatPrecio } from '../core/models/producto';
@@ -34,6 +34,7 @@ export class Carrito {
   private readonly ordenes = inject(OrdenService);
   private readonly auth = inject(AuthService);
   private readonly cognito = inject(CognitoAuthService);
+  private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
   private readonly consultandoOrden = signal(false);
 
@@ -46,10 +47,7 @@ export class Carrito {
   // en ese caso se lo pedimos al comprador antes de finalizar.
   protected readonly pideEmail = signal(false);
   protected readonly emailCompra = signal('');
-  // Datos de la orden recién creada, para ofrecer el pago con WebPay.
   protected readonly ordenId = signal('');
-  protected readonly totalPago = signal(0);
-  protected readonly puedePagar = signal(false);
   // C2: una clave por operación, conservada ante un resultado incierto.
   private readonly claveCheckout = signal<string | null>(null);
   protected readonly registrando = signal(false);
@@ -154,7 +152,6 @@ export class Carrito {
     // Si el resultado fue incierto se conserva la misma clave para el reintento.
     if (!this.claveCheckout()) this.claveCheckout.set(crypto.randomUUID());
     this.registrando.set(true);
-    this.puedePagar.set(false);
     this.error.set('');
     this.errorRegistro.set('');
 
@@ -164,7 +161,6 @@ export class Carrito {
         this.mensaje.set(res.ordenId ? 'Orden N° ' + res.ordenId.slice(0, 8) + ' recibida.' : 'Compra recibida.');
 
         this.ordenId.set(res.ordenId ?? '');
-        this.totalPago.set(res.totalClp);
         this.cargar();
         if (res.ordenId) this.esperarOrden(res.ordenId);
         else this.registrando.set(false);
@@ -184,12 +180,11 @@ export class Carrito {
     });
   }
 
-  /** Espera la confirmación de stock antes de ofrecer el pago. */
+  /** Espera la confirmación de stock y navega al pago al reservar. */
   private esperarOrden(ordenId: string): void {
     if (this.consultandoOrden()) return;
     this.consultandoOrden.set(true);
     this.registrando.set(true);
-    this.puedePagar.set(false);
     this.errorRegistro.set('');
     timer(0, 850).pipe(
       take(6),
@@ -207,9 +202,14 @@ export class Carrito {
       const numero = ordenId.slice(0, 8);
       switch (orden?.estado) {
         case 'RESERVADA':
-          this.totalPago.set(orden.totalClp);
-          this.puedePagar.set(true);
-          this.mensaje.set('Orden N° ' + numero + ' reservada. Ya puedes pagar.');
+          this.mensaje.set('Orden N° ' + numero + ' reservada.');
+          if (!orden.requiereRevision) {
+            void this.router.navigate(['/pago', ordenId], {
+              replaceUrl: true,
+            });
+          } else {
+            this.mensaje.set('Orden N° ' + numero + ' reservada. Revisa el detalle en Mis órdenes.');
+          }
           break;
         case 'SIN_STOCK':
           this.mensaje.set('La orden N° ' + numero + ' no pudo reservarse por falta de stock.');

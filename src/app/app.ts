@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, effect, inject } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 
 import { AuthService } from './core/security/auth.service';
@@ -15,4 +15,17 @@ export class App {
   protected readonly auth = inject(AuthService);
   protected readonly cognito = inject(CognitoAuthService);
   protected readonly carrito = inject(CarritoService);
+
+  constructor() {
+    effect(onCleanup => {
+      const identidad = this.auth.logueado() ? this.auth.oid() :
+        this.cognito.logueadoCognito() ? this.cognito.claimsCognito().sub : null;
+      this.carrito.reiniciarContador();
+      if (!identidad) return;
+      const consulta = this.carrito.obtenerCarrito().subscribe({
+        error: () => this.carrito.contadorNoDisponible(),
+      });
+      onCleanup(() => consulta.unsubscribe());
+    });
+  }
 }

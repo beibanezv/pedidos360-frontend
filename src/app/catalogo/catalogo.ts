@@ -1,11 +1,11 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { BotonAgregar } from '../core/components/boton-agregar/boton-agregar';
 import { ProductoArte } from '../core/components/producto-arte/producto-arte';
 import { Ficha } from '../core/components/ficha/ficha';
 import { Recomendados } from '../core/components/recomendados/recomendados';
-import { Producto, formatPrecio } from '../core/models/producto';
+import { CATEGORIA_LABEL, Categoria, Producto, formatPrecio } from '../core/models/producto';
 import { ProductoService } from '../services/producto.service';
 
 @Component({
@@ -23,8 +23,27 @@ export class Catalogo {
   protected readonly error = signal(false);
   protected readonly errorMensaje = signal('');
   protected readonly precio = formatPrecio;
+  protected readonly categoriaActiva = signal<Categoria | null>(null);
+  protected readonly categorias = [
+    { valor: null, etiqueta: 'Todos' },
+    { valor: 'vinilo', etiqueta: CATEGORIA_LABEL.vinilo },
+    { valor: 'tornamesa', etiqueta: CATEGORIA_LABEL.tornamesa },
+    { valor: 'audifono', etiqueta: CATEGORIA_LABEL.audifono },
+    { valor: 'amplificador', etiqueta: CATEGORIA_LABEL.amplificador },
+  ] as const;
+  protected readonly productosFiltrados = computed(() => {
+    const categoria = this.categoriaActiva();
+    return categoria
+      ? this.productos().filter((p) => p.categoria === categoria)
+      : this.productos();
+  });
+
   constructor() {
     this.cargarCatalogo();
+  }
+
+  filtrar(categoria: Categoria | null): void {
+    this.categoriaActiva.set(categoria);
   }
 
   cargarCatalogo(): void {

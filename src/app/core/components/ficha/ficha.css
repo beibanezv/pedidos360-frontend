@@ -1,5 +1,6 @@
 .detalle-producto {
-  max-width: min(450px, calc(100% - 32px));
+  width: min(720px, calc(100% - 32px));
+  max-width: min(720px, calc(100% - 32px));
   padding: clamp(20px, 5vw, 34px);
   background: var(--panel);
   color: var(--paper);
@@ -11,9 +12,39 @@
   background: rgb(31 27 22 / .78);
 }
 
+.ficha-cuerpo {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: clamp(18px, 4vw, 32px);
+  align-items: start;
+  margin-bottom: 20px;
+}
+
+.ficha-arte {
+  width: 100%;
+}
+
+.ficha-info .artist {
+  margin-top: 2px;
+}
+
+.ficha-descripcion {
+  margin-bottom: 16px;
+}
+
 .detalle-producto .row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
+}
+
+@media (max-width: 560px) {
+  .ficha-cuerpo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ficha-arte {
+    max-width: 320px;
+  }
 }

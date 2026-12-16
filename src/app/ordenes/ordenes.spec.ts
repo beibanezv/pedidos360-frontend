@@ -82,7 +82,7 @@ describe('Mis órdenes', () => {
     fixture.componentInstance.actualizarOrden('prueba');
     tick(100);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('PAGO_APROBADO');
+    expect(fixture.nativeElement.textContent).toContain('Pagada');
     fixture.destroy();
   }));
 
@@ -115,7 +115,8 @@ describe('Mis órdenes', () => {
       tick(10000);
       fixture.detectChanges();
       expect(el.textContent.includes('Pagar con WebPay')).toBe(resultado === 'RECHAZADO');
-      expect(el.textContent).toContain(final);
+      expect(el.textContent).toContain(resultado === 'APROBADO' ? 'Pagada' :
+        resultado === 'PENDIENTE' ? 'Pago en verificación' : 'Pendiente de pago');
       fixture.destroy();
     }));
   }
@@ -155,5 +156,28 @@ describe('Mis órdenes', () => {
     expect(fixture.nativeElement.textContent).toContain('prueba');
     expect(fixture.nativeElement.querySelector('.orden-items')).toBeNull();
     fixture.destroy();
+  });
+
+  it('cancela solo una reserva confirmada por el usuario y retira el pago', () => {
+    const orden = { ordenId: 'reserva', estado: 'RESERVADA', totalClp: 20000 };
+    const cancelar = jasmine.createSpy().and.returnValue(of({ estado: 'CANCELADA' }));
+    TestBed.configureTestingModule({ imports: [Ordenes], providers: [
+      provideRouter([]), productos,
+      { provide: OrdenService, useValue: { misOrdenes: () => of([orden]), cancelar } },
+      { provide: ExperienciaService, useValue: { ultimoPago: () => of(null) } },
+    ] });
+    const fixture = TestBed.createComponent(Ordenes);
+    fixture.detectChanges();
+    const pulsar = (texto: string) => {
+      const botones = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+      botones.find(b => b.textContent?.trim() === texto)!.click();
+      fixture.detectChanges();
+    };
+    pulsar('Cancelar orden');
+    expect(cancelar).not.toHaveBeenCalled();
+    pulsar('Sí, cancelar orden');
+    expect(cancelar).toHaveBeenCalledOnceWith('reserva');
+    expect(fixture.nativeElement.textContent).toContain('Cancelada');
+    expect(fixture.nativeElement.textContent).not.toContain('Pagar con WebPay');
   });
 });

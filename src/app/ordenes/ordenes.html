@@ -1,6 +1,8 @@
 <main class="wrap">
   <section class="carrito ordenes">
     <h1>Mis órdenes</h1>
+    <p class="lead">Revisa tus compras y retoma las reservas pendientes de esta cuenta.</p>
+    @if (aviso()) { <p role="status">{{ aviso() }}</p> }
 
     @if (cargando()) {
       <p class="lead">Cargando tus órdenes…</p>
@@ -15,6 +17,7 @@
         @for (o of ordenes(); track o.ordenId) {
           @let estadoPago = pagos()[o.ordenId];
           <article class="orden">
+          @if (o.createdAt) { <p class="fecha">{{ o.createdAt | date:'dd/MM/yyyy · HH:mm' }}</p> }
           <div class="carrito-row">
             <div class="row-main">
               <h2>Orden N° {{ numero(o.ordenId) }}</h2>
@@ -34,7 +37,9 @@
               }
             </ul>
           }
-          @if (o.requiereRevision) {
+          @if (cancelando() === o.ordenId) {
+            <p role="status">Cancelando reserva…</p>
+          } @else if (o.requiereRevision) {
             <p role="status">Estamos revisando tu orden. No vuelvas a pagar.</p>
           } @else if (o.estado === 'RESERVADA' && estadoPago?.ocupado) {
             <p role="status">Verificando el pago…</p>
@@ -42,13 +47,24 @@
             <p role="alert">{{ estadoPago?.error }}</p>
             <button type="button" class="btn-ghost" (click)="cargarPago(o.ordenId)">Consultar estado</button>
           } @else if (puedePagar(o, estadoPago)) {
-            <a [routerLink]="['/pago', o.ordenId]" [queryParams]="{ total: o.totalClp }" class="btn-ghost">Pagar con WebPay</a>
+            @if (o.reservaExpiraEn) {
+              <p>Reserva vigente hasta {{ o.reservaExpiraEn | date:'dd/MM · HH:mm' }}.</p>
+            }
+            @if (confirmar() === o.ordenId) {
+              <p>¿Cancelar la orden y liberar los productos reservados?</p>
+              <button type="button" class="btn-ghost" (click)="cancelar(o)" [disabled]="!!cancelando()">Sí, cancelar orden</button>
+              <button type="button" class="btn-ghost" (click)="confirmar.set('')">Conservar</button>
+            } @else {
+            <a [routerLink]="['/pago', o.ordenId]" class="btn-primary">Pagar con WebPay</a>
+            <button type="button" class="btn-ghost" (click)="confirmar.set(o.ordenId)">Cancelar orden</button>
+            }
           }
-          @if (!o.requiereRevision && (o.estado === 'PAGO_PENDIENTE' || esperandoConfirmacion(o, estadoPago))) {
+          @if (!o.requiereRevision && (o.estado === 'PAGO_PENDIENTE' || (o.estado === 'REGISTRADA' && !vencida(o)) || esperandoConfirmacion(o, estadoPago))) {
             <button type="button" class="btn-ghost" (click)="actualizarOrden(o.ordenId)">Actualizar orden</button>
           }
-          <details #panel (toggle)="panel.open && !pagos()[o.ordenId] && cargarPago(o.ordenId)">
-            <summary>Pago de prueba</summary>
+          @if (puedePagar(o, estadoPago) && confirmar() !== o.ordenId) {
+          <details>
+            <summary>Simulador de pagos · Solo para pruebas</summary>
             <p class="pago-estado" role="status">
               @if (estadoPago?.ocupado) { Consultando… }
               @else if (estadoPago?.error) { {{ estadoPago?.error }} }
@@ -58,7 +74,7 @@
                   @case ('RECHAZADO') { Pago rechazado. }
                   @case ('PENDIENTE') { El pago sigue en verificación. }
                   @case ('BLOQUEADO') { Bloqueado por varios intentos seguidos. Espera 10 segundos. }
-                  @default { Sin pago registrado. No ingreses datos de una tarjeta real. }
+                  @default { Prueba una aprobación o un rechazo sin usar una tarjeta real. }
                 }
               }
             </p>
@@ -75,6 +91,7 @@
               </div>
             }
           </details>
+          }
           </article>
         }
       </div>

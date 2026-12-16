@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { NEVER, throwError } from 'rxjs';
+import { OrdenService } from '../services/orden.service';
+import { of, NEVER, throwError } from 'rxjs';
 
 import { Pago } from './pago';
 import { PagoService } from '../services/pago.service';
@@ -25,6 +26,7 @@ describe('Pago (M10)', () => {
             },
           },
         },
+        { provide: OrdenService, useValue: { consultar: () => of({ estado: 'RESERVADA', totalClp: 16990 }) } },
         { provide: PagoService, useValue: { iniciar } },
       ],
     });
