@@ -18,6 +18,28 @@
   font-size: .875rem;
 }
 
+.orden-items {
+  list-style: none;
+  margin: 12px 0 4px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--hair);
+  display: grid;
+  gap: 6px;
+  font-size: .9375rem;
+}
+
+.orden-items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--paper-dim);
+}
+
+.orden-items .cant {
+  color: var(--paper);
+  font-family: 'IBM Plex Mono', monospace;
+}
+
 .pago-controles {
   display: flex;
   flex-wrap: wrap;

@@ -1,14 +1,17 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { BotonAgregar } from '../core/components/boton-agregar/boton-agregar';
 import { ProductoArte } from '../core/components/producto-arte/producto-arte';
+import { Recomendados } from '../core/components/recomendados/recomendados';
 import { Producto, formatPrecio } from '../core/models/producto';
 import { ProductoService } from '../services/producto.service';
 
 @Component({
   selector: 'app-home',
-  imports: [ProductoArte, BotonAgregar],
+  imports: [ProductoArte, BotonAgregar, Recomendados, RouterLink],
   templateUrl: './home.html',
+  styleUrl: './home.css',
 })
 export class Home {
   private readonly productosService = inject(ProductoService);
@@ -17,9 +20,19 @@ export class Home {
   protected readonly cargando = signal(true);
   protected readonly error = signal(false);
   protected readonly errorMensaje = signal('');
-  protected readonly categorias = computed(() => [
-    ...new Set(this.productos().map((p) => p.etiqueta)),
-  ]);
+  // Estanterías curadas: el home orienta, el catálogo completo vive en /catalogo.
+  protected readonly paraEmpezar = computed(() =>
+    this.productos()
+      .filter((p) => p.categoria === 'vinilo' && p.precio <= 20000 && p.stock > 0)
+      .slice(0, 4),
+  );
+  protected readonly equipo = computed(() =>
+    this.productos()
+      .filter((p) => (p.categoria === 'tornamesa' || p.categoria === 'amplificador') && p.stock > 0)
+      .sort((a, b) => a.precio - b.precio)
+      .slice(0, 3),
+  );
+  protected readonly total = computed(() => this.productos().length);
   protected readonly precio = formatPrecio;
 
   constructor() {

@@ -4,6 +4,9 @@ import { of, Subject } from 'rxjs';
 import { Ordenes } from './ordenes';
 import { OrdenService } from '../services/orden.service';
 import { ExperienciaService } from '../services/experiencia.service';
+import { ProductoService } from '../services/producto.service';
+
+const productos = { provide: ProductoService, useValue: { getProductos: () => of([]) } };
 
 describe('Mis órdenes', () => {
   for (const resultado of ['APROBADO', 'PENDIENTE', 'ERROR', 'SIN_PAGO']) {
@@ -13,7 +16,7 @@ describe('Mis órdenes', () => {
       const ultimoPago = jasmine.createSpy().and.returnValues(inicial, of(null));
       TestBed.configureTestingModule({
         imports: [Ordenes], providers: [
-          provideRouter([]),
+          provideRouter([]), productos,
           { provide: OrdenService, useValue: {
             misOrdenes: () => of([orden]), consultar: () => of(orden),
           } },
@@ -46,7 +49,7 @@ describe('Mis órdenes', () => {
     const orden = { ordenId: 'prueba', estado: 'RESERVADA', totalClp: 1500, requiereRevision: true };
     TestBed.configureTestingModule({
       imports: [Ordenes], providers: [
-        provideRouter([]),
+        provideRouter([]), productos,
         { provide: OrdenService, useValue: { misOrdenes: () => of([orden]) } },
         { provide: ExperienciaService, useValue: { ultimoPago: () => of(null) } },
       ],
@@ -65,7 +68,7 @@ describe('Mis órdenes', () => {
     const consultar = jasmine.createSpy().and.returnValue(of(orden));
     TestBed.configureTestingModule({
       imports: [Ordenes], providers: [
-        provideRouter([]),
+        provideRouter([]), productos,
         { provide: OrdenService, useValue: { misOrdenes: () => of([orden]), consultar } },
         { provide: ExperienciaService, useValue: { ultimoPago: () => of({ resultado: 'APROBADO' }) } },
       ],
@@ -91,7 +94,7 @@ describe('Mis órdenes', () => {
         resultado === 'PENDIENTE' ? 'PAGO_PENDIENTE' : 'RESERVADA';
       TestBed.configureTestingModule({
         imports: [Ordenes], providers: [
-          provideRouter([]),
+          provideRouter([]), productos,
           { provide: OrdenService, useValue: {
             misOrdenes: () => of([orden]), consultar: () => of({ ...orden, estado: final }),
           } },
@@ -116,4 +119,41 @@ describe('Mis órdenes', () => {
       fixture.destroy();
     }));
   }
+
+  it('muestra el nombre y la cantidad de lo comprado en cada orden', () => {
+    const orden = {
+      ordenId: 'prueba', estado: 'REGISTRADA', totalClp: 31980,
+      itemsJson: JSON.stringify([{ productoId: 'p1', cantidad: 2, precioUnitarioClp: 15990 }]),
+    };
+    TestBed.configureTestingModule({
+      imports: [Ordenes], providers: [
+        provideRouter([]),
+        { provide: ProductoService, useValue: { getProductos: () => of([{ id: 'p1', titulo: 'Costera EP' }]) } },
+        { provide: OrdenService, useValue: { misOrdenes: () => of([orden]) } },
+        { provide: ExperienciaService, useValue: { ultimoPago: () => of(null) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(Ordenes);
+    fixture.detectChanges();
+    const items: HTMLElement = fixture.nativeElement.querySelector('.orden-items');
+    expect(items.textContent).toContain('Costera EP');
+    expect(items.textContent).toContain('2');
+    fixture.destroy();
+  });
+
+  it('no rompe la lista si itemsJson viene mal formado', () => {
+    const orden = { ordenId: 'prueba', estado: 'REGISTRADA', totalClp: 1500, itemsJson: '{roto' };
+    TestBed.configureTestingModule({
+      imports: [Ordenes], providers: [
+        provideRouter([]), productos,
+        { provide: OrdenService, useValue: { misOrdenes: () => of([orden]) } },
+        { provide: ExperienciaService, useValue: { ultimoPago: () => of(null) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(Ordenes);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('prueba');
+    expect(fixture.nativeElement.querySelector('.orden-items')).toBeNull();
+    fixture.destroy();
+  });
 });

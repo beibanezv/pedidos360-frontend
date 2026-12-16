@@ -1,0 +1,9 @@
+.recomendaciones {
+  margin-bottom: 56px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.recomendaciones .lead {
+  margin-top: 6px;
+}

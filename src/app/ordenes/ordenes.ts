@@ -4,8 +4,9 @@ import { EMPTY, catchError, exhaustMap, take, takeWhile, timeout, timer } from '
 import { RouterLink } from '@angular/router';
 
 import { formatPrecio } from '../core/models/producto';
-import { OrdenDTO, cantidadItemsOrden } from '../core/models/orden';
+import { OrdenDTO, cantidadItemsOrden, itemsOrden } from '../core/models/orden';
 import { OrdenService } from '../services/orden.service';
+import { ProductoService } from '../services/producto.service';
 import { ExperienciaService, Pago } from '../services/experiencia.service';
 
 interface EstadoPago {
@@ -22,6 +23,7 @@ interface EstadoPago {
 })
 export class Ordenes {
   private readonly ordenService = inject(OrdenService);
+  private readonly productos = inject(ProductoService);
   private readonly experiencia = inject(ExperienciaService);
   private readonly destroy = inject(DestroyRef);
 
@@ -29,13 +31,25 @@ export class Ordenes {
   protected readonly error = signal('');
   protected readonly ordenes = signal<OrdenDTO[]>([]);
   protected readonly pagos = signal<Partial<Record<string, EstadoPago>>>({});
+  /** id de producto → nombre; si falla el catálogo queda vacío y se muestra un texto genérico. */
+  protected readonly nombres = signal<Record<string, string>>({});
 
   protected readonly precio = formatPrecio;
   protected readonly itemsDe = cantidadItemsOrden;
+  protected readonly detalle = itemsOrden;
+  protected readonly nombre = (productoId: string): string => this.nombres()[productoId] ?? 'Producto del catálogo';
   protected readonly numero = (id: string): string => (id ?? '').slice(0, 8);
 
   constructor() {
+    this.cargarNombres();
     this.cargar();
+  }
+
+  private cargarNombres(): void {
+    this.productos.getProductos().pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (lista) => this.nombres.set(Object.fromEntries(lista.map((p) => [p.id, p.titulo]))),
+      error: () => this.nombres.set({}),
+    });
   }
 
   cargar(): void {

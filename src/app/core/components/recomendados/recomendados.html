@@ -1,0 +1,39 @@
+@if (enSesion()) {
+  <section class="recomendaciones" aria-labelledby="recomendaciones-titulo">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">Para ti</p>
+        <h2 id="recomendaciones-titulo">Sigue tu hilo musical</h2>
+      </div>
+      <button type="button" class="btn-ghost" [disabled]="estado() === 'cargando'"
+        (click)="actualizar()">Actualizar</button>
+    </div>
+    @switch (estado()) {
+      @case ('cargando') { <p class="lead" role="status">Buscando recomendaciones…</p> }
+      @case ('error') { <p class="lead" role="status">No pudimos cargar tus recomendaciones. Intenta actualizar.</p> }
+      @case ('listo') {
+        @if (lista().length) {
+          <div class="grid">
+            @for (p of lista(); track p.id) {
+              <article class="product-card">
+                <div class="sleeve">
+                  <app-producto-arte [arte]="p.arte" [fondo]="p.fondo" [acento]="p.acento" />
+                </div>
+                <div class="info">
+                  <h3>{{ p.titulo }}</h3>
+                  <p class="artist">{{ p.artista }}</p>
+                  <div class="row">
+                    <span class="price">{{ precio(p.precio) }}</span>
+                    <app-boton-agregar [producto]="p" />
+                  </div>
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <p class="lead">No hay sugerencias disponibles. Explora otra categoría para encontrar productos similares.</p>
+        }
+      }
+    }
+  </section>
+}

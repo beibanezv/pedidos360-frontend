@@ -24,6 +24,16 @@
               <span class="row-price">{{ precio(o.totalClp) }}</span>
             </div>
           </div>
+          @if (detalle(o).length) {
+            <ul class="orden-items">
+              @for (item of detalle(o); track item.productoId) {
+                <li>
+                  <span>{{ nombre(item.productoId) }}</span>
+                  <span class="cant">× {{ item.cantidad }}</span>
+                </li>
+              }
+            </ul>
+          }
           @if (o.requiereRevision) {
             <p role="status">Estamos revisando tu orden. No vuelvas a pagar.</p>
           } @else if (o.estado === 'RESERVADA' && estadoPago?.ocupado) {

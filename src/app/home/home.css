@@ -1,0 +1,62 @@
+/* Estanterías curadas del home: cada una muestra una selección, no el catálogo entero. */
+.estante {
+  margin-bottom: 56px;
+}
+
+.estante-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--hair);
+  padding-bottom: 14px;
+  margin-bottom: 24px;
+}
+
+.estante-head .eyebrow {
+  margin: 0;
+}
+
+.estante-head h2 {
+  margin: 6px 0 0;
+  font-size: clamp(22px, 2.4vw, 30px);
+}
+
+.ver-mas {
+  color: var(--paper-dim);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+
+.ver-mas:hover,
+.ver-mas:focus-visible {
+  color: var(--copper);
+}
+
+.estante-fila {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 24px;
+}
+
+.tienda-cta {
+  margin: 8px 0 64px;
+  text-align: center;
+}
+
+@media (max-width: 560px) {
+  .estante-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .estante-fila {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
