@@ -1,4 +1,6 @@
 <main class="wrap">
+  <app-recomendados [refrescar]="revision()" />
+
   <section class="featured">
     <div class="section-head">
       <div>
@@ -34,36 +36,6 @@
       </div>
     }
   </section>
-
-  @if (enSesion()) {
-    <section class="recomendaciones" aria-labelledby="recomendaciones-titulo">
-      <div class="section-head">
-        <h2 id="recomendaciones-titulo">Recomendados para ti</h2>
-        <button type="button" class="btn-ghost" [disabled]="estadoRecomendados() === 'cargando'"
-          (click)="actualizarRecomendaciones()">Actualizar</button>
-      </div>
-      @switch (estadoRecomendados()) {
-        @case ('cargando') { <p class="lead" role="status">Buscando recomendaciones…</p> }
-        @case ('error') { <p class="lead" role="status">No pudimos cargar tus recomendaciones. Intenta actualizar.</p> }
-        @case ('listo') {
-          @if (recomendados().length) {
-            <p class="lead">Según los productos que has consultado.</p>
-            <ul>
-              @for (p of recomendados(); track p.id) {
-                <li>
-                  <button type="button" class="detalle-boton" aria-haspopup="dialog"
-                    (click)="abrirDetalle(p, dialogo)">{{ p.titulo }}</button>
-                  <span class="price">{{ precio(p.precio) }}</span>
-                </li>
-              }
-            </ul>
-          } @else {
-            <p class="lead">No hay sugerencias disponibles. Explora otra categoría para encontrar productos similares.</p>
-          }
-        }
-      }
-    </section>
-  }
 
   <dialog #dialogo class="detalle-producto" aria-labelledby="detalle-titulo">
     <h2 id="detalle-titulo">{{ detalle()?.titulo }}</h2>

@@ -102,13 +102,13 @@ describe('Catalogo (recomendaciones)', () => {
 
   it('usa el botón compartido en la tarjeta y en la ficha', () => {
     const { fixture } = configurar();
-    expect(fixture.nativeElement.querySelectorAll('app-boton-agregar').length).toBe(1);
-
     const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
+    expect(dialogo.querySelectorAll('app-boton-agregar').length).toBe(0);
+
     fixture.componentInstance.abrirDetalle(ficha, dialogo);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelectorAll('app-boton-agregar').length).toBe(2);
+    expect(dialogo.querySelectorAll('app-boton-agregar').length).toBe(1);
     expect(dialogo.querySelector('app-boton-agregar button')?.textContent).toContain('Agregar al carrito');
     fixture.destroy();
   });

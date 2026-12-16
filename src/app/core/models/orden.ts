@@ -24,3 +24,21 @@ export function cantidadItemsOrden(orden: OrdenDTO): number {
     return 0;
   }
 }
+
+export interface ItemOrden {
+  productoId: string;
+  cantidad: number;
+}
+
+/** Ítems de una orden; vacío si el JSON viene raro. El nombre se resuelve en el catálogo. */
+export function itemsOrden(orden: OrdenDTO): ItemOrden[] {
+  try {
+    const items = JSON.parse(orden.itemsJson) as Partial<ItemOrden>[];
+    if (!Array.isArray(items)) return [];
+    return items
+      .filter(item => !!item?.productoId)
+      .map(item => ({ productoId: item.productoId as string, cantidad: item.cantidad ?? 1 }));
+  } catch {
+    return [];
+  }
+}

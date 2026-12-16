@@ -5,7 +5,7 @@
       <p class="eyebrow">CURADURÍA DE AUDIO · ENVÍO EN 48H</p>
       <h1>El sonido<br><em>que se queda</em></h1>
       <p class="lead">Vinilos prensados en calidad audiófila, tornamesas restauradas y equipos elegidos por su carácter, no por la moda.</p>
-      <a href="#catalogo" class="btn-primary">Explorar catálogo →</a>
+      <a routerLink="/catalogo" class="btn-primary">Explorar catálogo →</a>
     </div>
     <div class="hero-art">
       <svg viewBox="0 0 300 300" role="img" aria-label="Tornamesa ilustrada">
@@ -26,42 +26,76 @@
     </div>
   </section>
 
-  <section class="chips">
-    @for (categoria of categorias(); track categoria) {
-      <a class="chip" href="#catalogo">{{ categoria }}</a>
-    }
-  </section>
+  @if (cargando()) {
+    <p class="lead">Cargando la tienda…</p>
+  } @else if (error()) {
+    <p class="lead">{{ errorMensaje() }}</p>
+    <button type="button" class="btn-ghost" (click)="cargarCatalogo()">Reintentar</button>
+  } @else {
 
-  <section class="featured" id="catalogo">
-    <div class="section-head">
-      <h2>Destacados esta semana</h2>
-      <span>{{ productos().length }} productos</span>
-    </div>
+    <app-recomendados />
 
-    @if (cargando()) {
-      <p class="lead">Cargando catálogo…</p>
-    } @else if (error()) {
-      <p class="lead">{{ errorMensaje() }}</p>
-      <button type="button" class="btn-ghost" (click)="cargarCatalogo()">Reintentar</button>
-    } @else {
-      <div class="grid">
-        @for (p of productos(); track p.id) {
-          <article class="product-card">
-            <div class="sleeve">
-              <app-producto-arte [arte]="p.arte" [fondo]="p.fondo" [acento]="p.acento" />
-            </div>
-            <div class="info">
-              <h3>{{ p.titulo }}</h3>
-              <p class="artist">{{ p.artista }}</p>
-              <div class="row">
-                <span class="price">{{ precio(p.precio) }}</span>
-                <app-boton-agregar [producto]="p" />
+    @if (paraEmpezar().length) {
+      <section class="estante">
+        <div class="estante-head">
+          <div>
+            <p class="eyebrow">VINILOS BAJO $20.000</p>
+            <h2>Para empezar tu colección</h2>
+          </div>
+          <a routerLink="/catalogo" class="ver-mas">Ver más →</a>
+        </div>
+        <div class="estante-fila">
+          @for (p of paraEmpezar(); track p.id) {
+            <article class="product-card">
+              <div class="sleeve">
+                <app-producto-arte [arte]="p.arte" [fondo]="p.fondo" [acento]="p.acento" />
               </div>
-            </div>
-          </article>
-        }
-      </div>
+              <div class="info">
+                <h3>{{ p.titulo }}</h3>
+                <p class="artist">{{ p.artista }}</p>
+                <div class="row">
+                  <span class="price">{{ precio(p.precio) }}</span>
+                  <app-boton-agregar [producto]="p" />
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      </section>
     }
-  </section>
+
+    @if (equipo().length) {
+      <section class="estante">
+        <div class="estante-head">
+          <div>
+            <p class="eyebrow">PARA ESCUCHAR DE VERDAD</p>
+            <h2>Equipo de entrada</h2>
+          </div>
+          <a routerLink="/catalogo" class="ver-mas">Ver más →</a>
+        </div>
+        <div class="estante-fila">
+          @for (p of equipo(); track p.id) {
+            <article class="product-card">
+              <div class="sleeve">
+                <app-producto-arte [arte]="p.arte" [fondo]="p.fondo" [acento]="p.acento" />
+              </div>
+              <div class="info">
+                <h3>{{ p.titulo }}</h3>
+                <p class="artist">{{ p.artista }}</p>
+                <div class="row">
+                  <span class="price">{{ precio(p.precio) }}</span>
+                  <app-boton-agregar [producto]="p" />
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      </section>
+    }
+
+    <p class="tienda-cta">
+      <a routerLink="/catalogo" class="btn-primary">Ver los {{ total() }} productos →</a>
+    </p>
+  }
 
 </main>
