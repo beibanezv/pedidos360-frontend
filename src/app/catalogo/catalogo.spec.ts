@@ -46,13 +46,23 @@ describe('Catalogo (recomendaciones)', () => {
 
   afterEach(() => http.verify());
 
+  it('abre el detalle de una recomendación sin agregar al carrito', () => {
+    const { fixture } = configurar();
+    const boton = fixture.nativeElement.querySelector('app-recomendados .detalle-boton');
+    expect(boton).toBeTruthy();
+    boton.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('dialog').open).toBeTrue();
+    fixture.destroy();
+  });
+
   it('refresca al abrir una ficha aunque la primera lectura aún sea anterior a Kafka', fakeAsync(() => {
     const { fixture, recomendaciones } = configurar();
     const sugerencias: HTMLElement = fixture.nativeElement.querySelector('.recomendaciones');
     expect(sugerencias.textContent).toContain(vinilo.titulo);
 
     const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
-    fixture.componentInstance.abrirDetalle(ficha, dialogo);
+    fixture.nativeElement.querySelector('.featured .detalle-boton').click();
     dialogo.close();
     fixture.detectChanges();
     tick(500);
@@ -70,7 +80,7 @@ describe('Catalogo (recomendaciones)', () => {
     const { fixture, recomendaciones } = configurar();
     const panel = fixture.nativeElement.querySelector('.recomendaciones');
     recomendaciones.and.returnValue(throwError(() => new Error('503')));
-    fixture.componentInstance.abrirDetalle(ficha, fixture.nativeElement.querySelector('dialog'));
+    fixture.nativeElement.querySelector('.featured .detalle-boton').click();
     fixture.detectChanges();
     tick(500);
     fixture.detectChanges();
@@ -88,7 +98,7 @@ describe('Catalogo (recomendaciones)', () => {
   it('cancela el refresco pendiente cuando termina la sesión', fakeAsync(() => {
     const { fixture, recomendaciones, sesion } = configurar();
     const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
-    fixture.componentInstance.abrirDetalle(ficha, dialogo);
+    fixture.nativeElement.querySelector('.featured .detalle-boton').click();
     dialogo.close();
     fixture.detectChanges();
     sesion.set(false);
@@ -105,7 +115,7 @@ describe('Catalogo (recomendaciones)', () => {
     const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
     expect(dialogo.querySelectorAll('app-boton-agregar').length).toBe(0);
 
-    fixture.componentInstance.abrirDetalle(ficha, dialogo);
+    fixture.nativeElement.querySelector('.featured .detalle-boton').click();
     fixture.detectChanges();
 
     expect(dialogo.querySelectorAll('app-boton-agregar').length).toBe(1);
@@ -116,7 +126,7 @@ describe('Catalogo (recomendaciones)', () => {
   it('la ficha se cierra solo cuando el carrito confirma', () => {
     const { fixture } = configurar();
     const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
-    fixture.componentInstance.abrirDetalle(ficha, dialogo);
+    fixture.nativeElement.querySelector('.featured .detalle-boton').click();
     fixture.detectChanges();
 
     const botonFicha = dialogo.querySelector('app-boton-agregar button') as HTMLButtonElement;
@@ -131,7 +141,7 @@ describe('Catalogo (recomendaciones)', () => {
   it('la ficha queda abierta y ofrece reintentar si falla el carrito', () => {
     const { fixture } = configurar();
     const dialogo: HTMLDialogElement = fixture.nativeElement.querySelector('dialog');
-    fixture.componentInstance.abrirDetalle(ficha, dialogo);
+    fixture.nativeElement.querySelector('.featured .detalle-boton').click();
     fixture.detectChanges();
 
     const botonFicha = dialogo.querySelector('app-boton-agregar button') as HTMLButtonElement;

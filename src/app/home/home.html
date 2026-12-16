@@ -1,4 +1,5 @@
 <main class="wrap">
+  <app-ficha #ficha />
 
   <section class="hero">
     <div class="hero-copy">
@@ -33,7 +34,7 @@
     <button type="button" class="btn-ghost" (click)="cargarCatalogo()">Reintentar</button>
   } @else {
 
-    <app-recomendados />
+    <app-recomendados [refrescar]="ficha.revision()" (consultar)="ficha.abrir($event)" />
 
     @if (paraEmpezar().length) {
       <section class="estante">
@@ -51,7 +52,7 @@
                 <app-producto-arte [arte]="p.arte" [fondo]="p.fondo" [acento]="p.acento" />
               </div>
               <div class="info">
-                <h3>{{ p.titulo }}</h3>
+                <h3><button type="button" class="detalle-boton" aria-haspopup="dialog" (click)="ficha.abrir(p)">{{ p.titulo }}</button></h3>
                 <p class="artist">{{ p.artista }}</p>
                 <div class="row">
                   <span class="price">{{ precio(p.precio) }}</span>
@@ -80,7 +81,7 @@
                 <app-producto-arte [arte]="p.arte" [fondo]="p.fondo" [acento]="p.acento" />
               </div>
               <div class="info">
-                <h3>{{ p.titulo }}</h3>
+                <h3><button type="button" class="detalle-boton" aria-haspopup="dialog" (click)="ficha.abrir(p)">{{ p.titulo }}</button></h3>
                 <p class="artist">{{ p.artista }}</p>
                 <div class="row">
                   <span class="price">{{ precio(p.precio) }}</span>
