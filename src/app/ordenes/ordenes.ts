@@ -44,6 +44,10 @@ export class Ordenes {
     this.ordenService.misOrdenes().pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: (ordenes) => {
         this.ordenes.set(ordenes);
+        // Al volver del proveedor, el resultado de Pagos puede llegar antes que RabbitMQ.
+        for (const orden of ordenes) {
+          if (orden.estado === 'RESERVADA' && !orden.requiereRevision) this.cargarPago(orden.ordenId);
+        }
         this.cargando.set(false);
       },
       error: (err) => {
@@ -74,14 +78,14 @@ export class Ordenes {
   }
 
   protected puedePagar(orden: OrdenDTO, estado?: EstadoPago): boolean {
-    return orden.estado === 'RESERVADA' && !orden.requiereRevision && !estado?.ocupado && !estado?.error &&
+    return orden.estado === 'RESERVADA' && !orden.requiereRevision && !!estado && !estado.ocupado && !estado.error &&
       !this.esperandoConfirmacion(orden, estado);
   }
 
   cargarPago(id: string): void {
     if (this.pagos()[id]?.ocupado) return;
     this.registrarEstado(id, this.pagos()[id]?.pago ?? null, true);
-    this.experiencia.ultimoPago(id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    this.experiencia.ultimoPago(id).pipe(timeout(8000), takeUntilDestroyed(this.destroy)).subscribe({
       next: pago => this.registrarEstado(id, pago),
       error: () => this.registrarEstado(id, null, false, 'No se pudo consultar el pago. Intenta de nuevo.'),
     });
