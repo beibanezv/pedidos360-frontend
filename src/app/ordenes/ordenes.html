@@ -26,6 +26,11 @@
           </div>
           @if (o.requiereRevision) {
             <p role="status">Estamos revisando tu orden. No vuelvas a pagar.</p>
+          } @else if (o.estado === 'RESERVADA' && estadoPago?.ocupado) {
+            <p role="status">Verificando el pago…</p>
+          } @else if (estadoPago?.error) {
+            <p role="alert">{{ estadoPago?.error }}</p>
+            <button type="button" class="btn-ghost" (click)="cargarPago(o.ordenId)">Consultar estado</button>
           } @else if (puedePagar(o, estadoPago)) {
             <a [routerLink]="['/pago', o.ordenId]" [queryParams]="{ total: o.totalClp }" class="btn-ghost">Pagar con WebPay</a>
           }
@@ -47,9 +52,7 @@
                 }
               }
             </p>
-            @if (estadoPago?.error) {
-              <button type="button" class="btn-ghost" (click)="cargarPago(o.ordenId)">Consultar estado</button>
-            } @else if (puedePagar(o, estadoPago)) {
+            @if (puedePagar(o, estadoPago)) {
               <div class="pago-controles">
                 <label>Tarjeta de prueba
                   <select #tarjeta [disabled]="!estadoPago || estadoPago.ocupado">

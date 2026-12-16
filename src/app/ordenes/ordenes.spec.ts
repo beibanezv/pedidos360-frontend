@@ -6,6 +6,42 @@ import { OrdenService } from '../services/orden.service';
 import { ExperienciaService } from '../services/experiencia.service';
 
 describe('Mis órdenes', () => {
+  for (const resultado of ['APROBADO', 'PENDIENTE', 'ERROR', 'SIN_PAGO']) {
+    it('espera la consulta inicial antes de mostrar Webpay: ' + resultado, fakeAsync(() => {
+      const inicial = new Subject<{ resultado: string } | null>();
+      const orden = { ordenId: 'prueba', estado: 'RESERVADA', totalClp: 1500 };
+      const ultimoPago = jasmine.createSpy().and.returnValues(inicial, of(null));
+      TestBed.configureTestingModule({
+        imports: [Ordenes], providers: [
+          provideRouter([]),
+          { provide: OrdenService, useValue: {
+            misOrdenes: () => of([orden]), consultar: () => of(orden),
+          } },
+          { provide: ExperienciaService, useValue: { ultimoPago } },
+        ],
+      });
+      const fixture = TestBed.createComponent(Ordenes);
+      const el = fixture.nativeElement;
+      fixture.detectChanges();
+      expect(el.textContent).not.toContain('Pagar con WebPay');
+      expect(ultimoPago).toHaveBeenCalledOnceWith('prueba');
+      if (resultado === 'ERROR') inicial.error(new Error('503'));
+      else inicial.next(resultado === 'SIN_PAGO' ? null : { resultado });
+      inicial.complete();
+      tick(10000);
+      fixture.detectChanges();
+      expect(el.textContent.includes('Pagar con WebPay')).toBe(resultado === 'SIN_PAGO');
+      if (resultado === 'ERROR') {
+        const boton = el.querySelector('article > button');
+        expect(boton?.textContent).toContain('Consultar estado');
+        boton?.click();
+        fixture.detectChanges();
+        expect(el.textContent).toContain('Pagar con WebPay');
+      }
+      fixture.destroy();
+    }));
+  }
+
   it('retiene una orden en revisión y oculta ambas formas de pago', () => {
     const orden = { ordenId: 'prueba', estado: 'RESERVADA', totalClp: 1500, requiereRevision: true };
     TestBed.configureTestingModule({
@@ -35,7 +71,6 @@ describe('Mis órdenes', () => {
       ],
     });
     const fixture = TestBed.createComponent(Ordenes);
-    fixture.componentInstance.cargarPago('prueba');
     tick(10000);
     fixture.detectChanges();
     expect(consultar).toHaveBeenCalledTimes(5);
@@ -67,7 +102,6 @@ describe('Mis órdenes', () => {
       });
       const fixture = TestBed.createComponent(Ordenes);
       const el = fixture.nativeElement;
-      fixture.componentInstance.cargarPago('prueba');
       fixture.detectChanges();
       expect(el.textContent).toContain('Pagar con WebPay');
       fixture.componentInstance.pagar('prueba', 'APROBACION');
