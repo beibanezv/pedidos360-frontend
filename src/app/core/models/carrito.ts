@@ -28,6 +28,10 @@ export interface CheckoutDTO {
   estado: string;
   /** UUID de la orden creada (ms-carrito lo genera al publicar orden.creada). */
   ordenId?: string;
+  /** Desglose recalculado por el backend al confirmar (con cupón aplicado). */
+  subtotalClp?: number;
+  descuentoClp?: number;
+  codigoCupon?: string | null;
 }
 
 export function precioItem(item: CarritoItemDTO): number {

@@ -68,6 +68,16 @@ describe('azureInterceptor', () => {
     req.flush({});
   });
 
+  it('con cuenta adjunta el Bearer también en ms-cupones :8088', () => {
+    configurar(mockMsal([{ username: 'a' }]));
+
+    http.get('http://localhost:8088/cupones/DEMO10/validar').subscribe();
+
+    const req = testing.expectOne('http://localhost:8088/cupones/DEMO10/validar');
+    expect(req.request.headers.get('Authorization')).toBe('Bearer tok-azure');
+    req.flush({});
+  });
+
   it('no toca URLs fuera de las bases conocidas', () => {
     configurar(mockMsal([{ username: 'a' }]));
 

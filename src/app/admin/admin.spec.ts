@@ -3,18 +3,29 @@ import { Subject, of } from 'rxjs';
 import { Admin } from './admin';
 import { Producto, ProductoBackend } from '../core/models/producto';
 import { ProductoService } from '../services/producto.service';
+import { CuponService } from '../services/cupon.service';
 
 const crudo = (stock: number): ProductoBackend => ({
   id: 'p1', nombre: 'Costera EP', artistaOMarca: 'Los Bunkers', categoria: 'vinilo',
   precioClp: 15990, stock, descripcion: 'Vinilo edición limitada',
 });
 
-function montar(getProductos: jasmine.Spy, actualizar: jasmine.Spy, crear = jasmine.createSpy().and.returnValue(of(null))) {
+function montar(
+  getProductos: jasmine.Spy,
+  actualizar: jasmine.Spy,
+  crear = jasmine.createSpy().and.returnValue(of(null)),
+  crearCupon = jasmine.createSpy().and.returnValue(of({
+    codigo: 'DEMO10', descuentoPct: 10, usosMaximos: 100, expiraEn: '2099-01-01T00:00:00.000Z',
+  })),
+) {
   TestBed.configureTestingModule({
     imports: [Admin],
-    providers: [{ provide: ProductoService, useValue: {
-      getProductos, actualizar, crear, eliminar: () => of(null),
-    } }],
+    providers: [
+      { provide: ProductoService, useValue: {
+        getProductos, actualizar, crear, eliminar: () => of(null),
+      } },
+      { provide: CuponService, useValue: { crear: crearCupon } },
+    ],
   });
   const fixture = TestBed.createComponent(Admin);
   fixture.detectChanges();
@@ -137,5 +148,65 @@ describe('Admin — creación de productos', () => {
     fixture.detectChanges();
     expect(form.querySelector('fieldset')?.disabled).toBeFalse();
     expect(nombre.value).toBe('');
+  });
+});
+
+describe('Admin — creación de cupones', () => {
+  const futuro = '2099-01-01T00:00';
+
+  it('envía codigo recortado, descuentoPct, usosMaximos y expiraEn en ISO', () => {
+    const crearCupon = jasmine.createSpy().and.returnValue(of({
+      codigo: 'DEMO10', descuentoPct: 10, usosMaximos: 100, expiraEn: '2099-01-01T00:00:00.000Z',
+    }));
+    const fixture = montar(jasmine.createSpy().and.returnValue(of([])), jasmine.createSpy(), undefined, crearCupon);
+    const form: HTMLFormElement = fixture.nativeElement.querySelectorAll('form')[1];
+
+    fixture.componentInstance.crearCupon(form, ' DEMO10 ', '10', '100', futuro);
+    fixture.detectChanges();
+
+    expect(crearCupon).toHaveBeenCalledOnceWith({
+      codigo: 'DEMO10',
+      descuentoPct: 10,
+      usosMaximos: 100,
+      expiraEn: new Date(futuro).toISOString(),
+    });
+    expect(fixture.nativeElement.textContent).toContain('Cupón DEMO10 creado.');
+  });
+
+  it('rechaza código vacío y valores fuera del rango del backend sin llamar al servicio', () => {
+    const crearCupon = jasmine.createSpy();
+    const fixture = montar(jasmine.createSpy().and.returnValue(of([])), jasmine.createSpy(), undefined, crearCupon);
+    const form: HTMLFormElement = fixture.nativeElement.querySelectorAll('form')[1];
+
+    for (const [codigo, pct, usos, expira] of [
+      ['', '10', '100', futuro],
+      ['X', '0', '100', futuro],
+      ['X', '101', '100', futuro],
+      ['X', '2.5', '100', futuro],
+      ['X', '10', '0', futuro],
+      ['X', '10', '1.5', futuro],
+      ['X', '10', '100', ''],
+      ['X', '10', '100', '2000-01-01T00:00'],
+    ] as const) {
+      fixture.componentInstance.crearCupon(form, codigo, pct, usos, expira);
+    }
+
+    expect(crearCupon).not.toHaveBeenCalled();
+  });
+
+  it('bloquea un segundo envío en curso y muestra el 409 de código duplicado', () => {
+    const respuesta = new Subject<unknown>();
+    const crearCupon = jasmine.createSpy().and.returnValue(respuesta);
+    const fixture = montar(jasmine.createSpy().and.returnValue(of([])), jasmine.createSpy(), undefined, crearCupon);
+    const form: HTMLFormElement = fixture.nativeElement.querySelectorAll('form')[1];
+
+    fixture.componentInstance.crearCupon(form, 'DEMO10', '10', '5', futuro);
+    fixture.componentInstance.crearCupon(form, 'DEMO10', '10', '5', futuro);
+    expect(crearCupon).toHaveBeenCalledTimes(1);
+
+    respuesta.error({ status: 409 });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Ya existe un cupón');
   });
 });

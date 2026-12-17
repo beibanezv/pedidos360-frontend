@@ -43,13 +43,18 @@ acepta cualquiera de las dos vías; si no hay sesión, redirige a `/login`.
 | `/cuenta` | claims del token y tabla servida por ms-login | `sesionGuard` |
 | `/carrito` | carrito, checkout y mensaje de orden | `sesionGuard` |
 | `/ordenes` | historial de compras (`/ordenes` del Gateway) | `sesionGuard` |
-| `/admin` | administración de productos | `sesionGuard` + `adminGuard` |
+| `/admin` | administración de productos y cupones | `sesionGuard` + `adminGuard` |
 
 ## Endpoints y entornos
 
 `src/environments/` tiene dos perfiles: el de desarrollo habla directo a los
 puertos locales de los microservicios (`localhost:8081`–`8088`) y el de
 producción pasa por el API Gateway (`useGateway: true`).
+
+Cupones: un Admin crea el cupón en `/admin` (`POST /cupones`); el cliente lo ingresa
+y valida en `/carrito` (`GET /cupones/{codigo}/validar`), ve el descuento estimado y
+al confirmar el código viaja como `codigoCupon` en `POST /carrito/checkout`, donde el
+backend recalcula el total.
 
 Los identificadores (clientId, tenant, userPoolId, dominio) **no son secretos**
 y se commitean. Lo que cambia por entorno va en variables de entorno, nunca en

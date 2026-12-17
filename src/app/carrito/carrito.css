@@ -119,15 +119,85 @@
 }
 
 .totals {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  display: grid;
+  gap: 8px;
   padding: 22px 0;
   font-size: 16px;
 }
 
+.totals > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.totals .total-final {
+  border-top: 1px solid var(--hair);
+  padding-top: 12px;
+  margin-top: 4px;
+}
+
 .totals .price {
   font-size: 18px;
+}
+
+.cupon {
+  padding: 18px 0 22px;
+  border-top: 1px solid var(--hair);
+}
+
+.cupon h2 {
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+
+.cupon-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.cupon-form input {
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  border-radius: 3px;
+  background: none;
+  color: var(--paper);
+  font: inherit;
+  max-width: 320px;
+  flex: 1 1 200px;
+}
+
+.cupon-form input:focus {
+  border-color: var(--copper);
+  outline: 2px solid var(--copper);
+  outline-offset: 2px;
+}
+
+.cupon-form button:disabled,
+.cupon-aplicado button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.cupon-aplicado {
+  color: var(--sage);
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.cupon-error {
+  color: var(--rust);
+  margin: 12px 0 0;
+}
+
+.cupon .lead {
+  margin: 12px 0 0;
 }
 
 .actions {

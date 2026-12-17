@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 
 import { Categoria, Producto, formatPrecio } from '../core/models/producto';
 import { ProductoService } from '../services/producto.service';
+import { CuponService } from '../services/cupon.service';
 import { AuditoriaOrden } from './auditoria-orden';
 
 // Reponer cuando queden 5 o menos unidades; el umbral se muestra en el resumen.
@@ -70,6 +71,32 @@ const STOCK_MAXIMO = 2_147_483_647;
               <input #descripcion name="descripcion" type="text" maxlength="2000" autocomplete="off" />
             </label>
             <button class="btn-primary" type="submit">{{ creando() ? 'Creando producto…' : 'Crear producto' }}</button>
+          </fieldset>
+        </form>
+
+        <h2>Crear cupón</h2>
+        @if (mensajeCupon()) {
+          <p class="lead" role="status" aria-live="polite">{{ mensajeCupon() }}</p>
+        }
+        <form #formCupon (submit)="$event.preventDefault(); crearCupon(formCupon, codigoCupon.value, descuentoPct.value, usosMaximos.value, expiraEn.value)">
+          <fieldset class="login-form" [disabled]="creandoCupon()">
+            <label class="campo">
+              <span>Código</span>
+              <input #codigoCupon name="codigoCupon" type="text" autocomplete="off" />
+            </label>
+            <label class="campo">
+              <span>Descuento %</span>
+              <input #descuentoPct name="descuentoPct" type="number" min="1" max="100" step="1" inputmode="numeric" />
+            </label>
+            <label class="campo">
+              <span>Usos máximos</span>
+              <input #usosMaximos name="usosMaximos" type="number" min="1" step="1" inputmode="numeric" />
+            </label>
+            <label class="campo">
+              <span>Expira el</span>
+              <input #expiraEn name="expiraEn" type="datetime-local" />
+            </label>
+            <button class="btn-primary" type="submit">{{ creandoCupon() ? 'Creando cupón…' : 'Crear cupón' }}</button>
           </fieldset>
         </form>
 
@@ -155,6 +182,7 @@ const STOCK_MAXIMO = 2_147_483_647;
 })
 export class Admin implements OnInit {
   private readonly productos = inject(ProductoService);
+  private readonly cupones = inject(CuponService);
 
   protected readonly lista = signal<Producto[]>([]);
   protected readonly verAuditoria = signal(false);
@@ -163,6 +191,8 @@ export class Admin implements OnInit {
   protected readonly editando = signal<string | null>(null);
   protected readonly guardando = signal(false);
   protected readonly creando = signal(false);
+  protected readonly creandoCupon = signal(false);
+  protected readonly mensajeCupon = signal('');
   protected readonly stockMaximo = STOCK_MAXIMO;
   protected readonly precioMaximo = Number.MAX_SAFE_INTEGER;
   protected readonly umbralBajo = UMBRAL_BAJO;
@@ -220,6 +250,51 @@ export class Admin implements OnInit {
         error: (err) => {
           this.creando.set(false);
           this.mensaje.set('No se pudo crear el producto: ' + (err?.status ?? ''));
+        },
+      });
+  }
+
+  crearCupon(formulario: HTMLFormElement, codigo: string, descuentoPct: string, usosMaximos: string, expiraEn: string): void {
+    if (this.creandoCupon()) return;
+    const codigoLimpio = codigo.trim();
+    if (!codigoLimpio) {
+      this.mensajeCupon.set('Ingresa el código del cupón.');
+      return;
+    }
+    const pctTexto = descuentoPct.trim();
+    const pct = Number(pctTexto);
+    if (!/^\d+$/.test(pctTexto) || pct < 1 || pct > 100) {
+      this.mensajeCupon.set('Ingresa un porcentaje de descuento entero entre 1 y 100.');
+      return;
+    }
+    const usosTexto = usosMaximos.trim();
+    const usos = Number(usosTexto);
+    if (!/^\d+$/.test(usosTexto) || usos < 1 || usos > STOCK_MAXIMO) {
+      this.mensajeCupon.set('Ingresa los usos máximos como un entero entre 1 y 2.147.483.647.');
+      return;
+    }
+    const fecha = new Date(expiraEn);
+    if (Number.isNaN(fecha.getTime()) || fecha.getTime() <= Date.now()) {
+      this.mensajeCupon.set('Ingresa una fecha de expiración futura.');
+      return;
+    }
+    this.creandoCupon.set(true);
+    this.mensajeCupon.set('');
+    this.cupones
+      .crear({ codigo: codigoLimpio, descuentoPct: pct, usosMaximos: usos, expiraEn: fecha.toISOString() })
+      .subscribe({
+        next: () => {
+          formulario.reset();
+          this.creandoCupon.set(false);
+          this.mensajeCupon.set(`Cupón ${codigoLimpio} creado.`);
+        },
+        error: (err) => {
+          this.creandoCupon.set(false);
+          this.mensajeCupon.set(
+            err?.status === 409
+              ? `Ya existe un cupón con el código ${codigoLimpio}.`
+              : 'No se pudo crear el cupón' + (err?.status ? `: ${err.status}` : '.'),
+          );
         },
       });
   }
