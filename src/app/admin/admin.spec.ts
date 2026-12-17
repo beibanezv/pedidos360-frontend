@@ -9,11 +9,11 @@ const crudo = (stock: number): ProductoBackend => ({
   precioClp: 15990, stock, descripcion: 'Vinilo edición limitada',
 });
 
-function montar(getProductos: jasmine.Spy, actualizar: jasmine.Spy) {
+function montar(getProductos: jasmine.Spy, actualizar: jasmine.Spy, crear = jasmine.createSpy().and.returnValue(of(null))) {
   TestBed.configureTestingModule({
     imports: [Admin],
     providers: [{ provide: ProductoService, useValue: {
-      getProductos, actualizar, crear: () => of(null), eliminar: () => of(null),
+      getProductos, actualizar, crear, eliminar: () => of(null),
     } }],
   });
   const fixture = TestBed.createComponent(Admin);
@@ -60,7 +60,7 @@ describe('Admin — edición de stock', () => {
     const actualizar = jasmine.createSpy();
     const fixture = montar(getProductos, actualizar);
 
-    for (const valor of ['-1', '2.5', '', 'abc']) {
+    for (const valor of ['-1', '2.5', '', 'abc', '2147483648']) {
       fixture.componentInstance.guardarStock(producto, valor);
     }
     fixture.detectChanges();
@@ -99,5 +99,43 @@ describe('Admin — edición de stock', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('403');
+  });
+});
+
+
+describe('Admin — creación de productos', () => {
+  it('rechaza precios fraccionarios y stocks fuera del rango del backend', () => {
+    const crear = jasmine.createSpy();
+    const fixture = montar(jasmine.createSpy().and.returnValue(of([])), jasmine.createSpy(), crear);
+    const form = fixture.nativeElement.querySelector('form');
+
+    for (const [precio, stock] of [['1e3', '2'], ['9.5', '2'], ['1000', '2147483648']]) {
+      fixture.componentInstance.crear(form, 'Disco', 'Artista', 'vinilo', precio, stock, '');
+    }
+
+    expect(crear).not.toHaveBeenCalled();
+  });
+
+  it('evita altas duplicadas y limpia el formulario al confirmar el alta', () => {
+    const respuesta = new Subject<ProductoBackend>();
+    const crear = jasmine.createSpy().and.returnValue(respuesta);
+    const fixture = montar(jasmine.createSpy().and.returnValue(of([])), jasmine.createSpy(), crear);
+    const form: HTMLFormElement = fixture.nativeElement.querySelector('form');
+    const nombre = form.elements.namedItem('nombre') as HTMLInputElement;
+    nombre.value = 'Disco';
+
+    fixture.componentInstance.crear(form, nombre.value, 'Artista', 'vinilo', '1000', '0', '');
+    fixture.componentInstance.crear(form, nombre.value, 'Artista', 'vinilo', '1000', '0', '');
+    fixture.detectChanges();
+
+    expect(crear).toHaveBeenCalledTimes(1);
+    expect(form.querySelector('fieldset')?.disabled).toBeTrue();
+    expect(nombre.value).toBe('Disco');
+
+    respuesta.next(crudo(0));
+    respuesta.complete();
+    fixture.detectChanges();
+    expect(form.querySelector('fieldset')?.disabled).toBeFalse();
+    expect(nombre.value).toBe('');
   });
 });

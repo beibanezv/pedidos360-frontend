@@ -5,6 +5,7 @@ import { ProductoService } from '../services/producto.service';
 
 // Reponer cuando queden 5 o menos unidades; el umbral se muestra en el resumen.
 const UMBRAL_BAJO = 5;
+const STOCK_MAXIMO = 2_147_483_647;
 
 @Component({
   selector: 'app-admin',
@@ -30,36 +31,38 @@ const UMBRAL_BAJO = 5;
         </dl>
 
         <h2>Agregar producto</h2>
-        <form class="login-form" (submit)="$event.preventDefault(); crear(nombre.value, artista.value, categoria.value, precio.value, stock.value, descripcion.value)">
-          <label class="campo">
-            <span>Nombre</span>
-            <input #nombre name="nombre" type="text" autocomplete="off" />
-          </label>
-          <label class="campo">
-            <span>Artista o marca</span>
-            <input #artista name="artista" type="text" autocomplete="off" />
-          </label>
-          <label class="campo">
-            <span>Categoría</span>
-            <select #categoria name="categoria">
-              @for (c of categorias; track c) {
-                <option [value]="c">{{ c }}</option>
-              }
-            </select>
-          </label>
-          <label class="campo">
-            <span>Precio CLP</span>
-            <input #precio name="precio" type="number" min="0" step="1" />
-          </label>
-          <label class="campo">
-            <span>Stock</span>
-            <input #stock name="stock" type="number" min="0" step="1" />
-          </label>
-          <label class="campo">
-            <span>Descripción (opcional)</span>
-            <input #descripcion name="descripcion" type="text" autocomplete="off" />
-          </label>
-          <button class="btn-primary" type="submit">Crear producto</button>
+        <form #formulario (submit)="$event.preventDefault(); crear(formulario, nombre.value, artista.value, categoria.value, precio.value, stock.value, descripcion.value)">
+          <fieldset class="login-form" [disabled]="creando()">
+            <label class="campo">
+              <span>Nombre</span>
+              <input #nombre name="nombre" type="text" autocomplete="off" />
+            </label>
+            <label class="campo">
+              <span>Artista o marca</span>
+              <input #artista name="artista" type="text" autocomplete="off" />
+            </label>
+            <label class="campo">
+              <span>Categoría</span>
+              <select #categoria name="categoria">
+                @for (c of categorias; track c) {
+                  <option [value]="c">{{ c }}</option>
+                }
+              </select>
+            </label>
+            <label class="campo">
+              <span>Precio CLP</span>
+              <input #precio name="precio" type="number" min="0" [max]="precioMaximo" step="1" />
+            </label>
+            <label class="campo">
+              <span>Stock</span>
+              <input #stock name="stock" type="number" min="0" [max]="stockMaximo" step="1" />
+            </label>
+            <label class="campo">
+              <span>Descripción (opcional)</span>
+              <input #descripcion name="descripcion" type="text" maxlength="2000" autocomplete="off" />
+            </label>
+            <button class="btn-primary" type="submit">{{ creando() ? 'Creando producto…' : 'Crear producto' }}</button>
+          </fieldset>
         </form>
 
         <h2>Inventario ({{ lista().length }})</h2>
@@ -76,7 +79,7 @@ const UMBRAL_BAJO = 5;
               </span>
               <div class="acciones">
                 @if (editando() === p.id) {
-                  <input #stockNuevo class="stock-input" type="number" min="0" step="1" [value]="p.stock"
+                  <input #stockNuevo class="stock-input" type="number" min="0" [max]="stockMaximo" step="1" [value]="p.stock"
                     aria-label="Nuevo stock"
                     (keydown.enter)="guardarStock(p, stockNuevo.value)"
                     (keydown.escape)="editando.set(null)" />
@@ -100,6 +103,7 @@ const UMBRAL_BAJO = 5;
     </main>
   `,
   styles: `
+    fieldset.login-form { border: 0; padding: 0; min-inline-size: 0; }
     .cuenta.admin { max-width: 960px; }
     h2 { margin-top: 32px; }
     .resumen {
@@ -149,6 +153,9 @@ export class Admin implements OnInit {
   protected readonly confirmando = signal<string | null>(null);
   protected readonly editando = signal<string | null>(null);
   protected readonly guardando = signal(false);
+  protected readonly creando = signal(false);
+  protected readonly stockMaximo = STOCK_MAXIMO;
+  protected readonly precioMaximo = Number.MAX_SAFE_INTEGER;
   protected readonly umbralBajo = UMBRAL_BAJO;
   protected readonly formatPrecio = formatPrecio;
   protected readonly categorias: Categoria[] = ['vinilo', 'tornamesa', 'audifono', 'amplificador'];
@@ -174,21 +181,37 @@ export class Admin implements OnInit {
     });
   }
 
-  crear(nombre: string, artista: string, categoria: string, precio: string, stock: string, descripcion: string): void {
-    const precioClp = Number.parseInt(precio, 10);
-    const stockNum = Number.parseInt(stock, 10);
-    if (!nombre.trim() || !artista.trim() || !categoria || Number.isNaN(precioClp) || precioClp < 0 || Number.isNaN(stockNum) || stockNum < 0) {
-      this.mensaje.set('Revisa los campos: nombre, artista, precio y stock son obligatorios.');
+  crear(formulario: HTMLFormElement, nombre: string, artista: string, categoria: string, precio: string, stock: string, descripcion: string): void {
+    if (this.creando()) return;
+    const precioClp = Number(precio);
+    const stockNum = Number(stock);
+    if (!nombre.trim() || !artista.trim() || !this.categorias.some(c => c === categoria)) {
+      this.mensaje.set('Ingresa el nombre, artista o marca y categoría.');
       return;
     }
+    if (!/^\d+$/.test(precio) || !Number.isSafeInteger(precioClp)) {
+      this.mensaje.set('Ingresa un precio entero en pesos, de 0 o más.');
+      return;
+    }
+    if (!/^\d+$/.test(stock) || stockNum > STOCK_MAXIMO) {
+      this.mensaje.set('Ingresa un stock entero entre 0 y 2.147.483.647.');
+      return;
+    }
+    this.creando.set(true);
+    this.mensaje.set('');
     this.productos
       .crear({ nombre: nombre.trim(), artistaOMarca: artista.trim(), categoria: categoria as Categoria, precioClp, stock: stockNum, descripcion: descripcion.trim() || undefined })
       .subscribe({
         next: () => {
+          formulario.reset();
+          this.creando.set(false);
           this.mensaje.set('Producto creado.');
           this.recargar();
         },
-        error: (err) => this.mensaje.set('No se pudo crear (¿sesión Admin vigente?): ' + (err?.status ?? '')),
+        error: (err) => {
+          this.creando.set(false);
+          this.mensaje.set('No se pudo crear el producto: ' + (err?.status ?? ''));
+        },
       });
   }
 
@@ -202,8 +225,8 @@ export class Admin implements OnInit {
     if (this.guardando()) return;
     const texto = valor.trim();
     const nuevo = Number(texto);
-    if (!/^\d+$/.test(texto) || !Number.isSafeInteger(nuevo)) {
-      this.mensaje.set('El stock debe ser un número entero de 0 o más.');
+    if (!/^\d+$/.test(texto) || nuevo > STOCK_MAXIMO) {
+      this.mensaje.set('El stock debe ser un entero entre 0 y 2.147.483.647.');
       return;
     }
     this.guardando.set(true);
