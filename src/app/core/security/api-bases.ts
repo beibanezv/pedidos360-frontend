@@ -2,7 +2,7 @@ import { environment } from '../../../environments/environment';
 
 export const apiBases = [
   environment.apiUrl, environment.productosUrl, environment.carritoUrl, environment.loginUrl,
-  environment.ordenesUrl, environment.pagosUrl, environment.analyticsUrl,
+  environment.ordenesUrl, environment.pagosUrl, environment.analyticsUrl, environment.auditoriaUrl,
 ].filter(Boolean);
 
 export function esApi(url: string): boolean {

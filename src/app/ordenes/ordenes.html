@@ -17,7 +17,6 @@
         @for (o of ordenes(); track o.ordenId) {
           @let estadoPago = pagos()[o.ordenId];
           <article class="orden">
-          @if (o.createdAt) { <p class="fecha">{{ o.createdAt | date:'dd/MM/yyyy · HH:mm' }}</p> }
           <div class="carrito-row">
             <div class="row-main">
               <h2>Orden N° {{ numero(o.ordenId) }}</h2>
@@ -37,6 +36,24 @@
               }
             </ul>
           }
+          <section class="seguimiento" aria-label="Seguimiento de la orden {{ numero(o.ordenId) }}">
+            <h3>Seguimiento</h3>
+            <ol class="hitos">
+              @if (o.createdAt) {
+                <li class="seguimiento-meta">Registrada el {{ o.createdAt | date:'dd/MM/yyyy · HH:mm' }}</li>
+              }
+              <li aria-current="step">
+                <p>{{ seguimiento(o, estadoPago) }}</p>
+                @if (o.estado === 'RESERVADA' && o.reservaExpiraEn && !vencida(o)) {
+                  <p class="seguimiento-meta">Reserva vigente hasta {{ o.reservaExpiraEn | date:'dd/MM/yyyy · HH:mm' }}.</p>
+                }
+              </li>
+            </ol>
+            <details class="identificador">
+              <summary>Identificador de la orden</summary>
+              <code>{{ o.ordenId }}</code>
+            </details>
+          </section>
           @if (cancelando() === o.ordenId) {
             <p role="status">Cancelando reserva…</p>
           } @else if (o.requiereRevision) {
@@ -47,9 +64,6 @@
             <p role="alert">{{ estadoPago?.error }}</p>
             <button type="button" class="btn-ghost" (click)="actualizarOrden(o.ordenId)">Consultar estado</button>
           } @else if (puedePagar(o, estadoPago)) {
-            @if (o.reservaExpiraEn) {
-              <p>Reserva vigente hasta {{ o.reservaExpiraEn | date:'dd/MM · HH:mm' }}.</p>
-            }
             @if (confirmar() === o.ordenId) {
               <p>¿Cancelar la orden y liberar los productos reservados?</p>
               <button type="button" class="btn-ghost" (click)="cancelar(o)" [disabled]="!!cancelando()">Sí, cancelar orden</button>
@@ -63,7 +77,7 @@
             <button type="button" class="btn-ghost" (click)="actualizarOrden(o.ordenId)">Actualizar orden</button>
           }
           @if ((puedePagar(o, estadoPago) || estadoPago?.simulando) && confirmar() !== o.ordenId) {
-          <details>
+          <details class="simulador">
             <summary>Simulador de pagos · Solo para pruebas</summary>
             <p class="pago-estado" role="status">
               @if (estadoPago?.simulando) { Procesando intento… }

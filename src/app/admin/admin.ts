@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 
 import { Categoria, Producto, formatPrecio } from '../core/models/producto';
 import { ProductoService } from '../services/producto.service';
+import { AuditoriaOrden } from './auditoria-orden';
 
 // Reponer cuando queden 5 o menos unidades; el umbral se muestra en el resumen.
 const UMBRAL_BAJO = 5;
@@ -9,6 +10,7 @@ const STOCK_MAXIMO = 2_147_483_647;
 
 @Component({
   selector: 'app-admin',
+  imports: [AuditoriaOrden],
   template: `
     <main class="wrap">
       <section class="cuenta admin">
@@ -20,6 +22,12 @@ const STOCK_MAXIMO = 2_147_483_647;
         @if (mensaje()) {
           <p class="lead" role="status">{{ mensaje() }}</p>
         }
+
+        <button type="button" class="btn-ghost" (click)="verAuditoria.set(!verAuditoria())"
+          [attr.aria-expanded]="verAuditoria()">
+          {{ verAuditoria() ? 'Ocultar seguimiento de órdenes' : 'Consultar seguimiento de órdenes' }}
+        </button>
+        @if (verAuditoria()) { <app-auditoria-orden /> }
 
         <h2>Resumen de inventario</h2>
         <dl class="resumen">
@@ -149,6 +157,7 @@ export class Admin implements OnInit {
   private readonly productos = inject(ProductoService);
 
   protected readonly lista = signal<Producto[]>([]);
+  protected readonly verAuditoria = signal(false);
   protected readonly mensaje = signal('');
   protected readonly confirmando = signal<string | null>(null);
   protected readonly editando = signal<string | null>(null);
