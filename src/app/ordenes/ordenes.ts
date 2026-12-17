@@ -110,6 +110,43 @@ export class Ordenes {
     }
   }
 
+  /**
+   * Explica solo el estado actual que devuelve el contrato. No arma una
+   * cronología de pasos anteriores: el DTO no trae fechas de cada transición,
+   * así que afirmarlas en órdenes históricas sería inventar datos.
+   */
+  protected seguimiento(orden: OrdenDTO, estado?: EstadoPago): string {
+    if (orden.requiereRevision) {
+      return 'Está en revisión y no admite un nuevo pago por ahora. Cuando el estado cambie, se reflejará aquí al actualizar.';
+    }
+    if (this.esperandoConfirmacion(orden, estado)) {
+      return 'El pago está en curso de confirmación. La orden todavía no muestra su estado final; actualízala para consultar el resultado.';
+    }
+    switch (orden.estado) {
+      case 'REGISTRADA':
+        if (estado?.pago?.resultado === 'APROBADO') {
+          return 'El pago fue aprobado, pero esta orden quedó registrada sin una reserva vigente. No debes volver a pagarla.';
+        }
+        if (estado?.pago?.resultado === 'PENDIENTE') {
+          return 'Hay un pago en verificación sobre una orden que aún no tiene reserva confirmada.';
+        }
+        return this.vencida(orden)
+          ? 'Quedó como registro histórico: su reserva ya no está vigente y no admite pago.'
+          : 'Orden registrada. Aún no se confirma la reserva de stock.';
+      case 'RESERVADA':
+        return this.vencida(orden)
+          ? 'La reserva venció. Esta orden ya no admite pago.'
+          : 'El stock está reservado y la orden espera el pago.';
+      case 'PAGO_PENDIENTE':
+        return 'El pago quedó en verificación. Consulta el estado actualizado antes de intentar otro pago.';
+      case 'PAGO_APROBADO': return 'Pago aprobado: la orden está pagada.';
+      case 'CANCELADA': return 'Esta orden está cancelada y no admite pagos.';
+      case 'EXPIRADA': return 'La reserva expiró y esta orden no admite pagos.';
+      case 'SIN_STOCK': return 'No se pudo reservar stock para esta orden.';
+      default: return 'Estado actual registrado por el sistema: ' + orden.estado.replaceAll('_', ' ') + '.';
+    }
+  }
+
   protected vencida(o: OrdenDTO): boolean {
     return !!o.reservaExpiraEn && Date.parse(o.reservaExpiraEn) <= Date.now();
   }

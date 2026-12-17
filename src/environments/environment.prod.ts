@@ -19,6 +19,7 @@ export const environment = {
   loginUrl: '',
   ordenesUrl: '',
   pagosUrl: '',
+  auditoriaUrl: '',
   analyticsUrl: '',
   metricasWsUrl: 'wss://kb4fgcsd1a.execute-api.us-east-1.amazonaws.com/production',
   azure: {

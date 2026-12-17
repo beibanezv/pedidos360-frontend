@@ -2,9 +2,18 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { catchError, map, of, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { Producto, ProductoBackend } from '../core/models/producto';
+import { Categoria, Producto, ProductoBackend } from '../core/models/producto';
 
 export type TarjetaDemo = 'APROBACION' | 'RECHAZO';
+
+/** Motivo que devuelve el servidor: afinidad real reciente o catálogo general. */
+export type CriterioRecomendaciones = 'CATEGORIA_RECIENTE' | 'CATALOGO_GENERAL';
+
+export interface Recomendaciones {
+  productos: Producto[];
+  criterio: CriterioRecomendaciones | null;
+  categoria?: Categoria;
+}
 
 export interface Pago {
   pagoId: string;
@@ -31,8 +40,19 @@ export class ExperienciaService {
   }
 
   recomendaciones() {
-    return this.http.get<ProductoBackend[]>(`${this.analytics}/recomendaciones`).pipe(
-      map(productos => productos.map(p => new Producto(p))),
+    return this.http.get<ProductoBackend[] | {
+      productos: ProductoBackend[]; criterio: CriterioRecomendaciones; categoria?: Categoria | null;
+    }>(`${this.analytics}/recomendaciones?conContexto=true`).pipe(
+      map((respuesta): Recomendaciones => {
+        if (Array.isArray(respuesta)) {
+          return { productos: respuesta.map(p => new Producto(p)), criterio: null };
+        }
+        return {
+          productos: respuesta.productos.map(p => new Producto(p)),
+          criterio: respuesta.criterio,
+          ...(respuesta.categoria ? { categoria: respuesta.categoria } : {}),
+        };
+      }),
     );
   }
 

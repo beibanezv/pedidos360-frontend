@@ -75,5 +75,16 @@
 .orden > .btn-ghost, .orden > .btn-primary { margin: 14px 10px 4px 0; }
 .orden details { margin-top: 14px; }
 .orden summary { color: var(--paper-dim); cursor: pointer; }
-.orden .fecha { font: 13px 'IBM Plex Mono', monospace; color: var(--paper-dim); margin-bottom: 10px; }
+.seguimiento { margin: 16px 0 4px; padding: 14px 16px; border: 1px solid var(--hair); border-radius: 3px; background: var(--panel); }
+.seguimiento h3 { margin: 0 0 6px; font-size: .8125rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--paper-dim); }
+.seguimiento p { margin: 0; overflow-wrap: anywhere; }
+.seguimiento p + p { margin-top: 6px; }
+.seguimiento-meta { font-family: 'IBM Plex Mono', monospace; font-size: .8125rem; color: var(--paper-dim); }
+@media (max-width: 560px) {
+  .seguimiento { padding: 12px; }
+}
 .orden-items { margin-bottom: 16px; }
+
+.hitos { display: grid; gap: 8px; padding-inline-start: 20px; }
+.identificador { margin-block-start: 8px; }
+.identificador code { overflow-wrap: anywhere; }

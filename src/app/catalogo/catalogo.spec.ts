@@ -30,8 +30,9 @@ describe('Catalogo', () => {
 
   function configurar(conSesion = true, lista: Producto[] = [ficha]) {
     const sesion = signal(conSesion);
+    const general = (productos: Producto[]) => ({ productos, criterio: 'CATALOGO_GENERAL' as const });
     const recomendaciones = jasmine.createSpy('recomendaciones')
-      .and.returnValues(of([vinilo]), of([vinilo]), of([alternativa]), of([alternativa]), of([alternativa]));
+      .and.returnValues(of(general([vinilo])), of(general([vinilo])), of(general([alternativa])), of(general([alternativa])), of(general([alternativa])));
     TestBed.configureTestingModule({
       imports: [Catalogo],
       providers: [
@@ -59,6 +60,28 @@ describe('Catalogo', () => {
     boton.click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('dialog').open).toBeTrue();
+    fixture.destroy();
+  });
+
+  it('explica sugerencias generales cuando no hay categoría reciente', () => {
+    const { fixture } = configurar();
+    const panel: HTMLElement = fixture.nativeElement.querySelector('.recomendaciones');
+    expect(panel.textContent).toContain('Sugerencias generales del catálogo');
+    expect(panel.textContent).not.toContain('de la misma categoría');
+    fixture.destroy();
+  });
+
+  it('explica afinidad reciente sin prometer que todo sea de esa categoría', () => {
+    const { fixture, recomendaciones } = configurar();
+    recomendaciones.and.returnValue(of({
+      productos: [alternativa, vinilo], criterio: 'CATEGORIA_RECIENTE' as const, categoria: 'tornamesa' as const,
+    }));
+    const panel: HTMLElement = fixture.nativeElement.querySelector('.recomendaciones');
+    panel.querySelector('button')?.click();
+    fixture.detectChanges();
+    expect(panel.textContent).toContain('priorizamos Tornamesas');
+    expect(panel.textContent).toContain('sugerencias de otras categorías');
+    expect(panel.textContent).not.toContain('de la misma categoría');
     fixture.destroy();
   });
 
@@ -94,7 +117,7 @@ describe('Catalogo', () => {
     tick(5000);
     fixture.detectChanges();
     expect(panel.textContent).toContain('No pudimos');
-    recomendaciones.and.returnValue(of([]));
+    recomendaciones.and.returnValue(of({ productos: [], criterio: 'CATALOGO_GENERAL' as const }));
     panel.querySelector('button').click();
     fixture.detectChanges();
     expect(panel.textContent).toContain('No hay sugerencias');

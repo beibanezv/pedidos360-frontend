@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ExperienciaService } from './experiencia.service';
+import { ExperienciaService, Recomendaciones } from './experiencia.service';
 import { OrdenService } from './orden.service';
 
 describe('API autenticada de experiencia y órdenes', () => {
@@ -24,6 +24,22 @@ describe('API autenticada de experiencia y órdenes', () => {
     const req = TestBed.inject(HttpTestingController).expectOne('http://localhost:8084/ordenes');
     expect(req.request.method).toBe('GET');
     req.flush([]);
+  });
+
+  it('pide recomendaciones con contexto y conserva criterio y categoría', () => {
+    let resultado!: Recomendaciones;
+    TestBed.inject(ExperienciaService).recomendaciones().subscribe(r => resultado = r);
+    const req = TestBed.inject(HttpTestingController)
+      .expectOne('http://localhost:8090/recomendaciones?conContexto=true');
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      productos: [{ id: 'v1', nombre: 'Vinilo Uno', artistaOMarca: 'Ensayo', categoria: 'vinilo', precioClp: 15000, stock: 3 }],
+      criterio: 'CATEGORIA_RECIENTE',
+      categoria: 'vinilo',
+    });
+    expect(resultado.criterio).toBe('CATEGORIA_RECIENTE');
+    expect(resultado.categoria).toBe('vinilo');
+    expect(resultado.productos.map(p => p.titulo)).toEqual(['Vinilo Uno']);
   });
 
   it('distingue un pago aún no registrado de una falla de red', () => {

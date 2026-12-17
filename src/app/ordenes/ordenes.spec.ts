@@ -107,7 +107,7 @@ describe('Mis órdenes', () => {
       const el = fixture.nativeElement;
       fixture.detectChanges();
       expect(el.textContent).toContain('Pagar con WebPay');
-      const panel = el.querySelector('details') as HTMLDetailsElement;
+      const panel = el.querySelector('details.simulador') as HTMLDetailsElement;
       panel.open = true;
       const selector = panel.querySelector('select')!;
       selector.value = 'RECHAZO';
@@ -120,7 +120,7 @@ describe('Mis órdenes', () => {
       tick(10000);
       fixture.detectChanges();
       if (resultado === 'RECHAZADO') {
-        expect(el.querySelector('details')).toBe(panel);
+        expect(el.querySelector('details.simulador')).toBe(panel);
         expect(panel.open).toBeTrue();
         expect(panel.querySelector('select')?.value).toBe('RECHAZO');
       }
@@ -189,5 +189,85 @@ describe('Mis órdenes', () => {
     expect(cancelar).toHaveBeenCalledOnceWith('reserva');
     expect(fixture.nativeElement.textContent).toContain('Cancelada');
     expect(fixture.nativeElement.textContent).not.toContain('Pagar con WebPay');
+  });
+
+  // El seguimiento solo puede afirmar el estado actual del contrato: el DTO
+  // no trae fechas de transición ni estados de envío/entrega.
+  for (const caso of [
+    { estado: 'REGISTRADA', texto: 'Aún no se confirma la reserva de stock' },
+    { estado: 'PAGO_PENDIENTE', texto: 'antes de intentar otro pago' },
+    { estado: 'PAGO_APROBADO', texto: 'la orden está pagada' },
+    { estado: 'CANCELADA', texto: 'está cancelada y no admite pagos' },
+    { estado: 'EXPIRADA', texto: 'La reserva expiró' },
+    { estado: 'SIN_STOCK', texto: 'No se pudo reservar stock' },
+    { estado: 'EJEMPLO_DESCONOCIDO', texto: 'Estado actual registrado por el sistema' },
+  ]) {
+    it('seguimiento sin cronología inventada para ' + caso.estado, () => {
+      const orden = {
+        ordenId: 'prueba', estado: caso.estado, totalClp: 1500,
+        createdAt: '2024-01-15T12:00:00.000Z', itemsJson: '[]',
+      };
+      TestBed.configureTestingModule({ imports: [Ordenes], providers: [
+        provideRouter([]), productos,
+        { provide: OrdenService, useValue: { misOrdenes: () => of([orden]) } },
+        { provide: ExperienciaService, useValue: { ultimoPago: () => of(null) } },
+      ] });
+      const fixture = TestBed.createComponent(Ordenes);
+      fixture.detectChanges();
+      const texto = fixture.nativeElement.textContent as string;
+      const seguimiento: HTMLElement = fixture.nativeElement.querySelector('.seguimiento');
+      expect(seguimiento).not.toBeNull();
+      expect(seguimiento.textContent).toContain('Seguimiento');
+      expect(seguimiento.textContent).toContain(caso.texto);
+      // createdAt es solo la fecha de registro, etiquetada como tal.
+      expect(seguimiento.textContent).toContain('Registrada el');
+      expect(texto).not.toContain('Reserva vigente hasta');
+      expect(texto).not.toContain('Pagar con WebPay');
+      for (const inventado of ['Enviada', 'Entregada', 'Despachada']) {
+        expect(texto).not.toContain(inventado);
+      }
+      fixture.destroy();
+    });
+  }
+
+  it('una reserva vigente muestra su vigencia y mantiene Webpay', () => {
+    const orden = {
+      ordenId: 'prueba', estado: 'RESERVADA', totalClp: 1500,
+      createdAt: '2024-01-15T12:00:00.000Z', itemsJson: '[]',
+      reservaExpiraEn: new Date(Date.now() + 3600_000).toISOString(),
+    };
+    TestBed.configureTestingModule({ imports: [Ordenes], providers: [
+      provideRouter([]), productos,
+      { provide: OrdenService, useValue: { misOrdenes: () => of([orden]) } },
+      { provide: ExperienciaService, useValue: { ultimoPago: () => of(null) } },
+    ] });
+    const fixture = TestBed.createComponent(Ordenes);
+    fixture.detectChanges();
+    const seguimiento: HTMLElement = fixture.nativeElement.querySelector('.seguimiento');
+    expect(seguimiento.textContent).toContain('espera el pago');
+    expect(seguimiento.textContent).toContain('Reserva vigente hasta');
+    expect(seguimiento.textContent).toContain('Registrada el');
+    expect(fixture.nativeElement.textContent).toContain('Pagar con WebPay');
+    fixture.destroy();
+  });
+
+  it('una reserva vencida no se muestra vigente ni ofrece pago', () => {
+    const orden = {
+      ordenId: 'prueba', estado: 'RESERVADA', totalClp: 1500,
+      createdAt: '2024-01-15T12:00:00.000Z', itemsJson: '[]',
+      reservaExpiraEn: '2024-01-15T13:00:00.000Z',
+    };
+    TestBed.configureTestingModule({ imports: [Ordenes], providers: [
+      provideRouter([]), productos,
+      { provide: OrdenService, useValue: { misOrdenes: () => of([orden]) } },
+      { provide: ExperienciaService, useValue: { ultimoPago: () => of(null) } },
+    ] });
+    const fixture = TestBed.createComponent(Ordenes);
+    fixture.detectChanges();
+    const texto = fixture.nativeElement.textContent as string;
+    expect(texto).toContain('La reserva venció');
+    expect(texto).not.toContain('Reserva vigente hasta');
+    expect(texto).not.toContain('Pagar con WebPay');
+    fixture.destroy();
   });
 });
