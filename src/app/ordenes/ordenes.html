@@ -41,11 +41,11 @@
             <p role="status">Cancelando reserva…</p>
           } @else if (o.requiereRevision) {
             <p role="status">Estamos revisando tu orden. No vuelvas a pagar.</p>
-          } @else if (o.estado === 'RESERVADA' && estadoPago?.ocupado) {
+          } @else if (o.estado === 'RESERVADA' && estadoPago?.ocupado && !estadoPago?.simulando) {
             <p role="status">Verificando el pago…</p>
           } @else if (estadoPago?.error) {
             <p role="alert">{{ estadoPago?.error }}</p>
-            <button type="button" class="btn-ghost" (click)="cargarPago(o.ordenId)">Consultar estado</button>
+            <button type="button" class="btn-ghost" (click)="actualizarOrden(o.ordenId)">Consultar estado</button>
           } @else if (puedePagar(o, estadoPago)) {
             @if (o.reservaExpiraEn) {
               <p>Reserva vigente hasta {{ o.reservaExpiraEn | date:'dd/MM · HH:mm' }}.</p>
@@ -62,23 +62,17 @@
           @if (!o.requiereRevision && (o.estado === 'PAGO_PENDIENTE' || (o.estado === 'REGISTRADA' && !vencida(o)) || esperandoConfirmacion(o, estadoPago))) {
             <button type="button" class="btn-ghost" (click)="actualizarOrden(o.ordenId)">Actualizar orden</button>
           }
-          @if (puedePagar(o, estadoPago) && confirmar() !== o.ordenId) {
+          @if ((puedePagar(o, estadoPago) || estadoPago?.simulando) && confirmar() !== o.ordenId) {
           <details>
             <summary>Simulador de pagos · Solo para pruebas</summary>
             <p class="pago-estado" role="status">
-              @if (estadoPago?.ocupado) { Consultando… }
-              @else if (estadoPago?.error) { {{ estadoPago?.error }} }
-              @else {
-                @switch (estadoPago?.pago?.resultado) {
-                  @case ('APROBADO') { Pago aprobado. No se hizo ningún cobro real. }
-                  @case ('RECHAZADO') { Pago rechazado. }
-                  @case ('PENDIENTE') { El pago sigue en verificación. }
-                  @case ('BLOQUEADO') { Bloqueado por varios intentos seguidos. Espera 10 segundos. }
-                  @default { Prueba una aprobación o un rechazo sin usar una tarjeta real. }
-                }
-              }
+              @if (estadoPago?.simulando) { Procesando intento… }
+              @else if (estadoPago?.pago?.resultado === 'BLOQUEADO') {
+                Intento bloqueado por seguridad. Espera 10 segundos antes de volver a probar.
+              } @else if (estadoPago?.pago?.resultado === 'RECHAZADO') {
+                Pago rechazado. Tu reserva sigue vigente.
+              } @else { Prueba una aprobación o un rechazo sin usar una tarjeta real. }
             </p>
-            @if (puedePagar(o, estadoPago)) {
               <div class="pago-controles">
                 <label>Tarjeta de prueba
                   <select #tarjeta [disabled]="!estadoPago || estadoPago.ocupado">
@@ -89,7 +83,6 @@
                 <button type="button" class="btn-primary" [disabled]="!estadoPago || estadoPago.ocupado"
                   (click)="pagar(o.ordenId, tarjeta.value)">Simular pago</button>
               </div>
-            }
           </details>
           }
           </article>
