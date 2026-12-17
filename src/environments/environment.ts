@@ -18,6 +18,7 @@ export const environment = {
   ordenesUrl: 'http://localhost:8084',
   pagosUrl: 'http://localhost:8089',
   auditoriaUrl: 'http://localhost:8086',
+  cuponesUrl: 'http://localhost:8088',
   analyticsUrl: 'http://localhost:8090',
   metricasWsUrl: 'ws://localhost:8090/ws/metricas',
   azure: {

@@ -12,6 +12,8 @@ import {
   totalCarrito,
 } from '../core/models/carrito';
 import { CarritoService } from '../services/carrito.service';
+import { CuponService } from '../services/cupon.service';
+import { ValidacionCuponDTO, descuentoEstimadoClp } from '../core/models/cupon';
 import { OrdenService } from '../services/orden.service';
 import { ProductoService } from '../services/producto.service';
 import { AuthService } from '../core/security/auth.service';
@@ -30,6 +32,7 @@ interface ItemVista {
 })
 export class Carrito {
   private readonly carritoService = inject(CarritoService);
+  private readonly cupones = inject(CuponService);
   private readonly productoService = inject(ProductoService);
   private readonly ordenes = inject(OrdenService);
   private readonly auth = inject(AuthService);
@@ -52,9 +55,29 @@ export class Carrito {
   private readonly claveCheckout = signal<string | null>(null);
   protected readonly registrando = signal(false);
   protected readonly errorRegistro = signal('');
+  protected readonly textoCupon = signal('');
+  protected readonly cuponAplicado = signal<ValidacionCuponDTO | null>(null);
+  protected readonly cuponError = signal('');
+  protected readonly validandoCupon = signal(false);
+  // Identidad dueña del cupón validado; null = aún sin claims (se tolera hasta que carguen).
+  private identidadCupon: string | null = null;
+
+  // Un cupón validado por otra identidad (cambio de cuenta en la misma sesión SPA)
+  // no descuenta ni se envía: el carrito ya es del nuevo usuario (ver App).
+  protected readonly cuponVigente = computed(() => {
+    const aplicado = this.cuponAplicado();
+    return aplicado && (this.identidadCupon === null || this.identidadCupon === this.identidadActual())
+      ? aplicado
+      : null;
+  });
 
   protected readonly items = computed(() => this.carrito()?.items ?? []);
   protected readonly total = computed(() => totalCarrito(this.items()));
+  protected readonly descuento = computed(() => {
+    const cupon = this.cuponVigente();
+    return cupon ? descuentoEstimadoClp(this.total(), cupon.descuentoPct) : 0;
+  });
+  protected readonly totalFinal = computed(() => this.total() - this.descuento());
 
   /** Une cada ítem del carrito con su producto del catálogo (si todavía existe). */
   protected readonly itemsVista = computed<ItemVista[]>(() =>
@@ -115,6 +138,67 @@ export class Carrito {
     });
   }
 
+  aplicarCupon(): void {
+    if (this.validandoCupon() || this.registrando()) return;
+    const codigo = this.textoCupon().trim();
+    if (!codigo) {
+      this.cuponError.set('Ingresa un código de cupón.');
+      return;
+    }
+    this.validandoCupon.set(true);
+    this.cuponError.set('');
+    this.cupones.validar(codigo).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: (res) => {
+        this.validandoCupon.set(false);
+        if (!res.valido) {
+          this.limpiarCupon(false);
+          this.cuponError.set(res.motivo?.trim() ? res.motivo : 'El cupón no es válido.');
+          return;
+        }
+        this.cuponAplicado.set({ ...res, codigo: res.codigo?.trim() ? res.codigo : codigo });
+        this.identidadCupon = this.identidadActual();
+        // El código forma parte de la intención: una clave conservada tras un
+        // resultado incierto no debe reutilizarse con un cupón distinto.
+        this.claveCheckout.set(null);
+      },
+      error: (err) => {
+        this.validandoCupon.set(false);
+        this.limpiarCupon(false);
+        if (err?.status === 404) {
+          this.cuponError.set('El cupón no existe.');
+        } else {
+          this.cuponError.set(err?.error?.motivo?.trim() ? err.error.motivo : 'No se pudo validar el cupón. Inténtalo nuevamente.');
+        }
+      },
+    });
+  }
+
+  retirarCupon(): void {
+    if (this.validandoCupon() || this.registrando()) return;
+    this.limpiarCupon(true);
+    // Sin cupón la intención también cambia: la próxima compra lleva clave nueva.
+    this.claveCheckout.set(null);
+  }
+
+  private limpiarCupon(limpiaTexto: boolean): void {
+    this.cuponAplicado.set(null);
+    this.identidadCupon = null;
+    this.cuponError.set('');
+    if (limpiaTexto) this.textoCupon.set('');
+  }
+
+  private identidadActual(): string | null {
+    if (this.auth.logueado()) return this.auth.oid() ?? null;
+    if (this.cognito.logueadoCognito()) return this.cognito.claimsCognito().sub ?? null;
+    return null;
+  }
+
+  /** Cupón a enviar al checkout; si quedó inválido por cambio de identidad, se descarta. */
+  private cuponParaCheckout(): string | undefined {
+    if (this.cuponAplicado() && !this.cuponVigente()) this.limpiarCupon(true);
+    return this.cuponVigente()?.codigo;
+  }
+
   async finalizarCompra(): Promise<void> {
     if (this.registrando()) return;
     await this.auth.asegurarClaims();
@@ -149,16 +233,27 @@ export class Carrito {
 
   private enviarCheckout(email?: string): void {
     if (this.registrando()) return;
+    const codigoCupon = this.cuponParaCheckout();
+    if (codigoCupon && this.totalFinal() <= 0) {
+      this.cuponError.set('Este cupón cubre el 100% del total; se requiere un monto mayor a cero para pagar con Webpay.');
+      return;
+    }
     // Si el resultado fue incierto se conserva la misma clave para el reintento.
     if (!this.claveCheckout()) this.claveCheckout.set(crypto.randomUUID());
     this.registrando.set(true);
     this.error.set('');
     this.errorRegistro.set('');
-
-    this.carritoService.checkout(email, this.claveCheckout() ?? undefined).subscribe({
+    this.carritoService.checkout(email, this.claveCheckout() ?? undefined, codigoCupon).subscribe({
       next: (res) => {
         this.claveCheckout.set(null);
-        this.mensaje.set(res.ordenId ? 'Orden N° ' + res.ordenId.slice(0, 8) + ' recibida.' : 'Compra recibida.');
+        let texto = res.ordenId ? 'Orden N° ' + res.ordenId.slice(0, 8) + ' recibida.' : 'Compra recibida.';
+        const aplicado = res.codigoCupon ?? codigoCupon;
+        if (aplicado && res.descuentoClp != null) {
+          texto += ` Cupón ${aplicado} aplicado: -${formatPrecio(res.descuentoClp)}.`;
+        }
+        this.mensaje.set(texto);
+        // La compra se hizo con este cupón: no queda aplicado para una próxima.
+        this.limpiarCupon(true);
 
         this.ordenId.set(res.ordenId ?? '');
         this.cargar();
@@ -170,6 +265,17 @@ export class Carrito {
         if (fallo.status === 409) {
           this.claveCheckout.set(null);
           this.error.set('No hay stock suficiente para completar la compra. Tu carrito se conserva.');
+        } else if (fallo.status === 400 && codigoCupon) {
+          // El backend revalidó al confirmar y rechazó el cupón: se retira y el
+          // carrito queda visible para corregir o seguir sin descuento.
+          this.claveCheckout.set(null);
+          const detalleBackend = typeof fallo.error?.message === 'string' ? fallo.error.message : '';
+          if (detalleBackend.includes('100%')) {
+            this.cuponError.set(detalleBackend);
+            return;
+          }
+          this.limpiarCupon(true);
+          this.cuponError.set('El cupón ya no es válido. Tu carrito se conserva; puedes ingresar otro código.');
         } else if (fallo.status === 400) {
           this.claveCheckout.set(null);
           this.error.set('No se pudo completar la compra.');

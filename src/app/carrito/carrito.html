@@ -58,9 +58,37 @@
       </div>
 
       <div class="totals">
-        <span>Total</span>
-        <span class="price">{{ precio(total()) }}</span>
+        <div><span>Subtotal</span><span class="price">{{ precio(total()) }}</span></div>
+        @if (cuponVigente()) {
+          <div><span>Descuento cupón {{ cuponVigente()?.codigo }} ({{ cuponVigente()?.descuentoPct }}%)</span><span>&minus;{{ precio(descuento()) }}</span></div>
+        }
+        <div class="total-final"><span>Total</span><span class="price">{{ precio(totalFinal()) }}</span></div>
       </div>
+
+      <section class="cupon" aria-labelledby="titulo-cupon">
+        <h2 id="titulo-cupon">Cupón de descuento</h2>
+        @if (cuponVigente()) {
+          <p class="cupon-aplicado" role="status">
+            Cupón {{ cuponVigente()?.codigo }} aplicado: {{ cuponVigente()?.descuentoPct }}% de descuento.
+            <button type="button" class="btn-ghost" (click)="retirarCupon()" [disabled]="validandoCupon() || registrando()">Retirar código</button>
+          </p>
+        } @else {
+          <form class="cupon-form" (submit)="$event.preventDefault(); aplicarCupon()">
+            <label for="codigo-cupon">Código</label>
+            <input id="codigo-cupon" type="text" autocomplete="off" autocapitalize="characters" placeholder="Ej.: DEMO10"
+              [value]="textoCupon()" (input)="textoCupon.set($any($event.target).value)"
+              [disabled]="validandoCupon() || registrando()" aria-describedby="cupon-estado" />
+            <button type="submit" class="btn-ghost" [disabled]="validandoCupon() || registrando() || !textoCupon().trim()">
+              {{ validandoCupon() ? 'Validando…' : 'Validar código' }}
+            </button>
+          </form>
+        }
+        @if (validandoCupon()) {
+          <p id="cupon-estado" class="lead" role="status">Validando cupón…</p>
+        } @else if (cuponError()) {
+          <p id="cupon-estado" class="cupon-error" role="alert">{{ cuponError() }}</p>
+        }
+      </section>
 
       <div class="actions">
         <a routerLink="/catalogo" class="btn-ghost">Seguir comprando</a>

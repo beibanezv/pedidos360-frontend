@@ -93,6 +93,26 @@ describe('CarritoService', () => {
     req.flush({ carritoId: 'c-1', usuarioId: 'u-1', itemsComprados: 1, totalClp: 100, estado: 'checkout_ok' });
   });
 
+  it('checkout envía codigoCupon como query param junto al email y la Idempotency-Key', () => {
+    service.checkout('a@b.cl', 'clave-1', 'DEMO10').subscribe();
+
+    const req = http.expectOne('http://localhost:8082/carrito/checkout?email=a@b.cl&codigoCupon=DEMO10');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.headers.get('Idempotency-Key')).toBe('clave-1');
+    req.flush({
+      carritoId: 'c-1', usuarioId: 'u-1', itemsComprados: 1, totalClp: 16992, estado: 'checkout_ok',
+      subtotalClp: 19990, descuentoClp: 2998, codigoCupon: 'DEMO10',
+    });
+  });
+
+  it('checkout con cupón y sin email solo manda codigoCupon', () => {
+    service.checkout(undefined, undefined, 'DEMO10').subscribe();
+
+    const req = http.expectOne('http://localhost:8082/carrito/checkout?codigoCupon=DEMO10');
+    expect(req.request.method).toBe('POST');
+    req.flush({ carritoId: 'c-1', usuarioId: 'u-1', itemsComprados: 1, totalClp: 100, estado: 'checkout_ok' });
+  });
+
   it('checkout envía Idempotency-Key cuando se reintenta la misma operación', () => {
     const clave = 'clave-estable-123';
     service.checkout('a@b.cl', clave).subscribe();

@@ -84,8 +84,10 @@ export class CarritoService {
     );
   }
 
-  checkout(email?: string, idempotencyKey?: string): Observable<CheckoutDTO> {
-    const params = email ? { email } : undefined;
+  checkout(email?: string, idempotencyKey?: string, codigoCupon?: string): Observable<CheckoutDTO> {
+    const params: Record<string, string> = {};
+    if (email) params['email'] = email;
+    if (codigoCupon) params['codigoCupon'] = codigoCupon;
     const headers = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined;
     return this.http.post<CheckoutDTO>(`${this.base}/carrito/checkout`, null, { params, headers }).pipe(
       tap(() => {

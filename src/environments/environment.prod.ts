@@ -20,6 +20,7 @@ export const environment = {
   ordenesUrl: '',
   pagosUrl: '',
   auditoriaUrl: '',
+  cuponesUrl: '',
   analyticsUrl: '',
   metricasWsUrl: 'wss://kb4fgcsd1a.execute-api.us-east-1.amazonaws.com/production',
   azure: {
