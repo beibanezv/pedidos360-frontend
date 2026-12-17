@@ -107,13 +107,23 @@ describe('Mis órdenes', () => {
       const el = fixture.nativeElement;
       fixture.detectChanges();
       expect(el.textContent).toContain('Pagar con WebPay');
-      fixture.componentInstance.pagar('prueba', 'APROBACION');
+      const panel = el.querySelector('details') as HTMLDetailsElement;
+      panel.open = true;
+      const selector = panel.querySelector('select')!;
+      selector.value = 'RECHAZO';
+      panel.querySelector('button')!.click();
       fixture.detectChanges();
       expect(el.textContent).not.toContain('Pagar con WebPay');
+      expect(panel.querySelector('button')?.disabled).toBeTrue();
       respuesta.next({ resultado });
       respuesta.complete();
       tick(10000);
       fixture.detectChanges();
+      if (resultado === 'RECHAZADO') {
+        expect(el.querySelector('details')).toBe(panel);
+        expect(panel.open).toBeTrue();
+        expect(panel.querySelector('select')?.value).toBe('RECHAZO');
+      }
       expect(el.textContent.includes('Pagar con WebPay')).toBe(resultado === 'RECHAZADO');
       expect(el.textContent).toContain(resultado === 'APROBADO' ? 'Pagada' :
         resultado === 'PENDIENTE' ? 'Pago en verificación' : 'Pendiente de pago');

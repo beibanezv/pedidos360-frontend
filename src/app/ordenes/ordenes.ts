@@ -13,6 +13,7 @@ import { ExperienciaService, Pago } from '../services/experiencia.service';
 interface EstadoPago {
   pago: Pago | null;
   ocupado: boolean;
+  simulando?: boolean;
   error: string;
 }
 
@@ -152,10 +153,36 @@ export class Ordenes {
     const orden = this.ordenes().find(o => o.ordenId === id);
     if (!estado || !orden || !this.puedePagar(orden, estado) ||
         (tarjeta !== 'APROBACION' && tarjeta !== 'RECHAZO')) return;
-    this.registrarEstado(id, estado.pago, true);
+    this.pagos.update(prev => ({ ...prev, [id]: { ...estado, ocupado: true, simulando: true } }));
     this.experiencia.pagar(id, tarjeta).pipe(takeUntilDestroyed(this.destroy)).subscribe({
-      next: pago => this.registrarEstado(id, pago),
-      error: () => this.registrarEstado(id, estado.pago, false, 'No se pudo confirmar el intento. Consulta el estado antes de volver a pagar.'),
+      next: pago => {
+        if (pago.resultado === 'RECHAZADO' || pago.resultado === 'BLOQUEADO') {
+          // La respuesta HTTP llega antes de que RabbitMQ devuelva la orden a RESERVADA.
+          this.pagos.update(prev => ({ ...prev, [id]: { pago, ocupado: true, error: '', simulando: true } }));
+          timer(0, 450).pipe(
+            take(12),
+            exhaustMap(() => this.ordenService.consultar(id).pipe(timeout(2500), catchError(() => EMPTY))),
+            takeWhile(actual => actual.estado === 'PAGO_PENDIENTE', true),
+            takeUntilDestroyed(this.destroy),
+          ).subscribe({
+            next: actual => {
+              if (actual.estado === 'PAGO_PENDIENTE') return;
+              this.ordenes.update(lista => lista.map(o => o.ordenId === id ? actual : o));
+              this.registrarEstado(id, pago);
+            },
+            complete: () => {
+              if (this.pagos()[id]?.simulando) {
+                this.registrarEstado(id, pago, false, 'Falta confirmar el estado de la orden. Actualiza antes de continuar.');
+              }
+            },
+          });
+          return;
+        }
+        this.registrarEstado(id, pago);
+      },
+      error: error => this.registrarEstado(id, estado.pago, false, error.status === 409
+        ? 'La orden aún no admite otro pago. Espera unos segundos y consulta su estado.'
+        : 'No se pudo confirmar el intento. Consulta el estado antes de volver a pagar.'),
     });
   }
 
